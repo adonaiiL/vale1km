@@ -45,6 +45,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Recuperar e processar os resultados da última rodada WRF
+        id: processar
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id || '' }}
@@ -211,6 +212,14 @@ jobs:
           PY
             fi
           fi
+          echo "wrf_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Salvar cache 3D com alturas MSL para sondagens sob demanda
+        if: success() && steps.processar.outputs.wrf_run_id != '' && hashFiles('estado_cache/*.npz') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: estado_cache
+          key: estado-msl-v2-${{ steps.processar.outputs.wrf_run_id }}
 
       - name: Montar site corrigido
         shell: bash

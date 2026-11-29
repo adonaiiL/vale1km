@@ -52,6 +52,7 @@ jobs:
           path: estado_cache
           key: estado-inexistente
           restore-keys: |
+            estado-msl-v2-
             estado-
 
       - name: Restaurar limites e rodovias
