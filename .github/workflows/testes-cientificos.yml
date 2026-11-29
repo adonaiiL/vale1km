@@ -9,6 +9,7 @@ on:
       - 'scripts/mapas.py'
       - 'scripts/plotar.py'
       - 'scripts/sondagem.py'
+      - 'scripts/sondagem_ponto.py'
       - 'scripts/validar_diagnosticos.py'
       - 'scripts/gerar_namelists.py'
       - 'scripts/qa_wrf_artifact.py'

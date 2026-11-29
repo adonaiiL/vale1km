@@ -1,4 +1,6 @@
 """Vale1Km: sondagem (Skew-T, hodógrafa, perfis e tabela) no layout de referência (2240 x 1650)."""
+import csv
+import os
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
@@ -157,6 +159,127 @@ def calcular(col):
     c["cup"] = up                              # Corfidi upshear: Vcl - Vllj
     c["cdn"] = (ucl + up[0], vcl + up[1])      # Corfidi downshear: Vcl + Vup
     return c
+
+
+def exportar_csv(col, c, caminho):
+    """Exporta o perfil vertical da sondagem e os diagnósticos usados no Skew-T.
+
+    CSV localizado para pt-BR: separador ';' e casas decimais com vírgula.
+    Pressão em hPa, temperatura em °C, alturas em m AGL, vento em m/s ou kt.
+    """
+    p = np.asarray(col["p"], dtype=float)
+    T = np.asarray(col["T"], dtype=float)
+    r = np.asarray(col["r"], dtype=float)
+    z = np.asarray(col["zagl"], dtype=float)
+    u = np.asarray(col["u"], dtype=float)
+    v = np.asarray(col["v"], dtype=float)
+    w = np.asarray(col.get("w", np.full_like(T, np.nan)), dtype=float)
+    if p.ndim != 1 or any(a.shape != p.shape for a in (T, r, z, u, v, w)):
+        raise ValueError("Os campos da sondagem precisam ter a mesma dimensão vertical.")
+    if np.any(~np.isfinite(p)) or np.any(p <= 0):
+        raise ValueError("A sondagem contém pressão inválida.")
+
+    td = t.dewpoint(p, r)
+    tv = t.tvirt(T, r)
+    theta = T * (1.0e5 / p) ** t.KAPPA
+    vapor = r * p / (t.EPS + r)
+    saturacao = t.esat(T)
+    rh = np.divide(100.0 * vapor, saturacao, out=np.full_like(T, np.nan),
+                   where=np.isfinite(saturacao) & (saturacao > 0))
+    speed = np.hypot(u, v)
+    direction = _ang(u, v)
+
+    def numero(value, casas=3):
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return ""
+        if not np.isfinite(value):
+            return ""
+        return f"{value:.{casas}f}".replace(".", ",")
+
+    resumo = {}
+    for parcel in ("SB", "ML", "MU"):
+        item = c.get(parcel, {})
+        for key, suffix in (
+            ("cape", "CAPE_J_kg"), ("cin", "CIN_J_kg"),
+            ("lcl", "LCL_m_AGL"), ("lfc", "LFC_m_AGL"), ("el", "EL_m_AGL"),
+            ("ncape", "NCAPE_J_kg_m"), ("hgz", "CAPE_HGZ_J_kg"),
+            ("c03", "CAPE_0_3km_J_kg"), ("c06", "CAPE_0_6km_J_kg"),
+            ("source_z", "source_height_m_AGL"), ("parcel_p", "parcel_pressure_hPa"),
+            ("parcel_T", "parcel_temperature_C"), ("parcel_r", "parcel_mixing_ratio_g_kg"),
+        ):
+            value = item.get(key, np.nan)
+            if key == "parcel_p":
+                value = value / 100.0 if np.isfinite(value) else np.nan
+            elif key == "parcel_T":
+                value = value - 273.15 if np.isfinite(value) else np.nan
+            elif key == "parcel_r":
+                value = value * 1000.0 if np.isfinite(value) else np.nan
+            resumo[f"{parcel}_{suffix}"] = numero(value)
+
+    for key, label in (
+        ("srh05", "SRH_0_0p5km_m2_s2"), ("srh1", "SRH_0_1km_m2_s2"),
+        ("srh3", "SRH_0_3km_m2_s2"), ("bwd1", "shear_0_1km_m_s"),
+        ("bwd3", "shear_0_3km_m_s"), ("bwd6", "shear_0_6km_m_s"),
+        ("bwd_eff", "effective_shear_m_s"), ("srh_eff", "effective_SRH_m2_s2"),
+        ("eil_depth", "effective_inflow_depth_m"), ("bwd_cloud", "cloud_layer_shear_m_s"),
+        ("scp", "SCP_fixed"), ("stp_cin", "STP_with_CIN"), ("stp_fix", "STP_fixed"),
+        ("ship", "SHIP"), ("dcape", "DCAPE_J_kg"), ("pw", "precipitable_water_mm"),
+        ("frz", "freezing_level_m_AGL"), ("g75", "lapse_rate_700_500_C_km"),
+        ("g85", "lapse_rate_850_500_C_km"), ("g03", "lapse_rate_0_3km_C_km"),
+        ("g36", "lapse_rate_3_6km_C_km"), ("gmax", "maximum_2km_lapse_rate_C_km"),
+        ("gmax_z0", "maximum_lapse_base_m_AGL"), ("ws05", "storm_relative_wind_mean_0_0p5km_m_s"),
+    ):
+        resumo[label] = numero(c.get(key, np.nan))
+    for key, vector in (("mean", c.get("mean")), ("Bunkers_RM", c.get("rm")),
+                        ("Bunkers_LM", c.get("lm")), ("Corfidi_up", c.get("cup")),
+                        ("Corfidi_down", c.get("cdn"))):
+        if vector is not None:
+            resumo[f"{key}_u_m_s"] = numero(vector[0])
+            resumo[f"{key}_v_m_s"] = numero(vector[1])
+    eil = c.get("eil", (None, None))
+    resumo["effective_inflow_base_m_AGL"] = numero(eil[0])
+    resumo["effective_inflow_top_m_AGL"] = numero(eil[1])
+
+    base = {
+        "model": D.NOME,
+        "init_utc": col["init"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "valid_utc": col["val"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "point_id": col.get("letra", ""),
+        "point_name": col.get("nome", ""),
+        "latitude_deg": numero(col.get("lat")),
+        "longitude_deg": numero(col.get("lon")),
+        "u10_m_s": numero(col.get("u10")),
+        "v10_m_s": numero(col.get("v10")),
+    }
+    profile_fields = [
+        "level_index", "pressure_hPa", "height_AGL_m", "temperature_C",
+        "dewpoint_C", "virtual_temperature_C", "potential_temperature_K",
+        "mixing_ratio_g_kg", "specific_humidity_g_kg", "relative_humidity_pct",
+        "u_wind_m_s", "v_wind_m_s", "wind_speed_kt", "wind_direction_from_deg",
+        "vertical_velocity_m_s",
+    ]
+    fieldnames = list(base) + profile_fields + list(resumo)
+    os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fieldnames, delimiter=";", lineterminator="\n")
+        writer.writeheader()
+        for i in range(p.size):
+            row = dict(base)
+            row.update({
+                "level_index": str(i), "pressure_hPa": numero(p[i] / 100.0, 2),
+                "height_AGL_m": numero(z[i], 1), "temperature_C": numero(T[i] - 273.15, 2),
+                "dewpoint_C": numero(td[i] - 273.15, 2), "virtual_temperature_C": numero(tv[i] - 273.15, 2),
+                "potential_temperature_K": numero(theta[i], 2), "mixing_ratio_g_kg": numero(r[i] * 1000.0, 3),
+                "specific_humidity_g_kg": numero((r[i] / (1.0 + r[i])) * 1000.0, 3),
+                "relative_humidity_pct": numero(rh[i], 2), "u_wind_m_s": numero(u[i], 2),
+                "v_wind_m_s": numero(v[i], 2), "wind_speed_kt": numero(speed[i] * KT, 2),
+                "wind_direction_from_deg": numero(direction[i], 1),
+                "vertical_velocity_m_s": numero(w[i], 3),
+            })
+            row.update(resumo)
+            writer.writerow(row)
 
 
 # ------------------------------------------------------------------ figura

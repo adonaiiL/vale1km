@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--lon", type=float, required=True)
     ap.add_argument("--init", default="")
     ap.add_argument("--saida", required=True)
+    ap.add_argument("--csv", default="", help="arquivo CSV de saída; padrão: mesmo nome do PNG")
     ap.add_argument("--cache", default="dados/vetores")
     a = ap.parse_args()
     arq = os.path.join(a.estado, f"estado_{a.tempo}.npz")
@@ -45,6 +46,8 @@ def main():
     init = datetime.strptime(a.init, "%Y-%m-%dT%H") if a.init else val
     col.update(lon=a.lon, lat=a.lat, letra="P", nome="ponto escolhido", init=init, val=val)
     calc = S_.calcular(col)
+    csv_saida = a.csv or os.path.splitext(a.saida)[0] + ".csv"
+    S_.exportar_csv(col, calc, csv_saida)
     c = 4
     ext = (float(lon2[c:-c, c:-c].min()), float(lon2[c:-c, c:-c].max()), float(lat2[c:-c, c:-c].min()), float(lat2[c:-c, c:-c].max()))
     caixa = (float(lon2.min()) - 0.1, float(lon2.max()) + 0.1, float(lat2.min()) - 0.1, float(lat2.max()) + 0.1)
@@ -55,7 +58,8 @@ def main():
     inset = dict(lon=lon2, lat=lat2, refl=refl, mun=mun, rod=rod, ext=ext, max=float(np.nanmax(refl)))
     fig = S_.figura(col, calc, inset)
     fig.savefig(a.saida, dpi=150, facecolor="white")
-    print(f"Sondagem de ({a.lat:.4f}, {a.lon:.4f}) usando a célula ({lat2[j, i]:.4f}, {lon2[j, i]:.4f}) em {a.saida}")
+    print(f"Sondagem de ({a.lat:.4f}, {a.lon:.4f}) usando a célula ({lat2[j, i]:.4f}, {lon2[j, i]:.4f})")
+    print(f"Imagem: {a.saida} | Dados: {csv_saida}")
 
 
 if __name__ == "__main__":

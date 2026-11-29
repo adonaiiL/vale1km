@@ -171,7 +171,7 @@ def gerar(S, args, mun, rod):
         ctx = M.Ctx(S.lon, S.lat, init, quando, mun, rod, uh)
         manifesto["geom"] = dict(W=M.W, H=M.H, x0=20, y0=196, w=1985, h=float(min(1985 / float(ctx.ratio), 1648)),
                                  lon0=float(ctx.ext[0]), lon1=float(ctx.ext[1]), lat0=float(ctx.ext[2]), lat1=float(ctx.ext[3]))
-        arquivos, sond = {}, {}
+        arquivos, sond, sond_csv = {}, {}, {}
 
         def produto(chave, fn):
             nome = f"{chave}_{tag}.png"
@@ -230,15 +230,20 @@ def gerar(S, args, mun, rod):
                 col, _ = L.coluna(est, S, lat, lon)
                 col.update(lon=lon, lat=lat, letra=letra, nome=nome, init=init, val=quando)
                 calc = S_.calcular(col)
+                nomecsv = f"sond_{letra}_{tag}.csv"
+                S_.exportar_csv(col, calc, os.path.join(args.saida, nomecsv))
+                sond_csv[letra] = nomecsv
                 fig = S_.figura(col, calc, inset)
-                fig.savefig(os.path.join(args.saida, nomearq), dpi=150, facecolor="white")
-                S_.plt.close(fig)
+                try:
+                    fig.savefig(os.path.join(args.saida, nomearq), dpi=150, facecolor="white")
+                finally:
+                    S_.plt.close(fig)
                 sond[letra] = nomearq
             except Exception:
                 traceback.print_exc()
                 manifesto["falhas"].append(f"sond_{letra} {tag}")
         brt = quando - timedelta(hours=3)
-        manifesto["tempos"].append(dict(utc=quando.strftime(FMT), brt=brt.strftime(FMT), mapas=arquivos, sondagens=sond, grade=grade))
+        manifesto["tempos"].append(dict(utc=quando.strftime(FMT), brt=brt.strftime(FMT), mapas=arquivos, sondagens=sond, sondagens_csv=sond_csv, grade=grade))
         print(f"   {len(arquivos)} mapas, {len(sond)} sondagens", flush=True)
     caminho_manifesto = os.path.join(args.saida, "manifest.json")
     temporario = caminho_manifesto + ".tmp"
