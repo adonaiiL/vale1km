@@ -91,6 +91,46 @@ class TestRotuloLCL(unittest.TestCase):
     def test_lcl_ausente(self):
         self.assertEqual(sondagem.rotulo_lcl(np.nan, 26.0), "—")
 
+    def test_lcl_lfc_se_afastam_quando_rotulos_se_sobrepoem(self):
+        fig, ax = sondagem.plt.subplots(figsize=(4, 3), dpi=100)
+        lfc_text = ax.text(0.50, 0.50, "LFC 1200m", fontsize=12)
+        lcl_text = ax.text(0.50, 0.50, "LCL 900m", fontsize=12)
+        lfc = {"texto": lfc_text, "ancora": (0.50, 0.50)}
+        lcl = {"texto": lcl_text, "ancora": (0.50, 0.50)}
+        self.assertTrue(sondagem.evitar_sobreposicao_lcl_lfc(fig, ax, lfc, lcl))
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        self.assertFalse(lfc_text.get_window_extent(renderer).overlaps(lcl_text.get_window_extent(renderer)))
+        sondagem.plt.close(fig)
+
+    def test_lcl_lfc_permanecem_na_posicao_normal_sem_colisao(self):
+        fig, ax = sondagem.plt.subplots(figsize=(4, 3), dpi=100)
+        lfc_text = ax.text(0.30, 0.70, "LFC 1200m", fontsize=12)
+        lcl_text = ax.text(0.70, 0.30, "LCL 900m", fontsize=12)
+        lfc = {"texto": lfc_text, "ancora": (0.30, 0.70)}
+        lcl = {"texto": lcl_text, "ancora": (0.70, 0.30)}
+        posicao_original = lfc_text.get_position()
+        self.assertFalse(sondagem.evitar_sobreposicao_lcl_lfc(fig, ax, lfc, lcl))
+        self.assertEqual(lfc_text.get_position(), posicao_original)
+        sondagem.plt.close(fig)
+
+
+class TestMarcadoresMaxMinMapa(unittest.TestCase):
+    def test_extremos_ignoram_nan_inf_e_mascaras(self):
+        campo = np.ma.array([[1.0, np.nan], [-4.0, 8.5]], mask=[[False, False], [False, True]])
+        minimo, maximo = mapas.valores_extremos(campo)
+        self.assertEqual(minimo, -4.0)
+        self.assertEqual(maximo, 1.0)
+
+    def test_extremos_sem_dados_validos(self):
+        minimo, maximo = mapas.valores_extremos(np.array([[np.nan, np.inf]]))
+        self.assertIsNone(minimo)
+        self.assertIsNone(maximo)
+
+    def test_texto_extremos_tem_maximo_e_minimo(self):
+        texto = mapas.texto_extremos(np.array([-2.0, 0.0, 12.5]), prefixo="UH | ")
+        self.assertEqual(texto, "UH | Máx.: 12,5  |  Mín.: -2")
+
 
 class TestContornosUH(unittest.TestCase):
     def test_descarta_contorno_aberto_e_preserva_contorno_fechado(self):

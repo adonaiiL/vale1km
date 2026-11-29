@@ -313,6 +313,38 @@ def rotulo_lcl(lcl_z, primeiro_nivel_z):
     return f"{lcl_z:.0f}m"
 
 
+def evitar_sobreposicao_lcl_lfc(fig, ax, lfc, lcl):
+    """Move apenas o rótulo LFC para a esquerda quando ele colide com o LCL."""
+    if not lfc or not lcl:
+        return False
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    caixa_lfc = lfc["texto"].get_window_extent(renderer)
+    caixa_lcl = lcl["texto"].get_window_extent(renderer)
+    if not caixa_lfc.overlaps(caixa_lcl):
+        return False
+
+    # Ancoragem alguns pixels à esquerda do marcador LFC; o rótulo passa a
+    # crescer para a esquerda, enquanto o LCL permanece na posição padrão.
+    px, py = ax.transData.transform(lfc["ancora"])
+    posicao = ax.transData.inverted().transform((px - 10.0, py))
+    lfc["texto"].set_position(posicao)
+    lfc["texto"].set_ha("right")
+    fig.canvas.draw()
+
+    # Em casos de coordenadas muito próximas, garante separação horizontal
+    # total entre as caixas de texto, sem alterar os níveis dos marcadores.
+    renderer = fig.canvas.get_renderer()
+    caixa_lfc = lfc["texto"].get_window_extent(renderer)
+    caixa_lcl = lcl["texto"].get_window_extent(renderer)
+    if caixa_lfc.overlaps(caixa_lcl):
+        px_lcl, py_lcl = ax.transData.transform(lcl["ancora"])
+        nova_pos = ax.transData.inverted().transform((max(px_lcl + 10.0, caixa_lfc.x1 + 8.0), py_lcl))
+        lcl["texto"].set_position(nova_pos)
+        lcl["texto"].set_ha("left")
+    return True
+
+
 def figura(col, c, inset):
     fig = plt.figure(figsize=(W / 100, H / 100), dpi=100, facecolor="white")
     fx = lambda x0, y0, x1, y1: [x0 / W, 1 - y1 / H, (x1 - x0) / W, (y1 - y0) / H]
@@ -393,17 +425,20 @@ def figura(col, c, inset):
     halo = [pe.withStroke(linewidth=3, foreground="white")]
 
     def marca(zz, nome, cor, texto_valor=None):
-        if np.isfinite(zz):
-            pm = zp(zz)
-            xc = float(_x(Tp_(pm), pm))
-            ax.plot([xc - 6.5, xc + 6.5], [pm, pm], color=cor, lw=2.8, zorder=9)
-            valor = texto_valor if texto_valor is not None else f"{zz:.0f}m"
-            ax.text(xc + 8, pm, f"{nome} {valor}", color=cor, fontsize=14,
-                    fontweight="bold", va="center", zorder=9, path_effects=halo)
+        if not np.isfinite(zz):
+            return None
+        pm = zp(zz)
+        xc = float(_x(Tp_(pm), pm))
+        ax.plot([xc - 6.5, xc + 6.5], [pm, pm], color=cor, lw=2.8, zorder=9)
+        valor = texto_valor if texto_valor is not None else f"{zz:.0f}m"
+        texto = ax.text(xc + 8, pm, f"{nome} {valor}", color=cor, fontsize=14,
+                        fontweight="bold", va="center", ha="left", zorder=9, path_effects=halo)
+        return {"texto": texto, "ancora": (xc, pm)}
     # Mantém os marcadores da parcela ML como na versão de referência.
     marca(c["ML"]["el"], "EL", "#9400d3")
-    marca(c["ML"]["lfc"], "LFC", "#b8860b")
-    marca(c["ML"]["lcl"], "LCL", "#008000", rotulo_lcl(c["ML"]["lcl"], z[0]))
+    lfc_rotulo = marca(c["ML"]["lfc"], "LFC", "#b8860b")
+    lcl_rotulo = marca(c["ML"]["lcl"], "LCL", "#008000", rotulo_lcl(c["ML"]["lcl"], z[0]))
+    evitar_sobreposicao_lcl_lfc(fig, ax, lfc_rotulo, lcl_rotulo)
     # colchete do maior lapse rate em 2 km
     za = c["gmax_z0"]
     pa, pb = zp(za), zp(za + 2000.0)
@@ -428,7 +463,15 @@ def figura(col, c, inset):
     ax.set_xticks(range(-50, 51, 10)); ax.set_xticklabels([str(i).replace("-", "−") for i in range(-50, 51, 10)], fontsize=16)
     ax.set_yticks(range(100, 1001, 100)); ax.set_yticklabels([str(i) for i in range(100, 1001, 100)], fontsize=16)
     ax.minorticks_off()
-    ax.set_xlabel("T [°C]", fontsize=16)
+    ax.set_xlabel("")
+    caixa_skew = ax.get_position()
+    temperatura_base = T[0] - 273.15
+    orvalho_base = Td[0] - 273.15
+    valor_t = f"{temperatura_base:.1f} °C" if np.isfinite(temperatura_base) else "—"
+    valor_td = f"{orvalho_base:.1f} °C" if np.isfinite(orvalho_base) else "—"
+    fig.text((caixa_skew.x0 + caixa_skew.x1) / 2, caixa_skew.y0 - 0.018,
+             f"Temperatura (nível mais baixo): {valor_t}   |   Ponto de orvalho: {valor_td}",
+             ha="center", va="top", fontsize=11.5, color="#333333", fontweight="bold")
     ax.set_ylabel("P [hPa]", fontsize=16)
     for s in ax.spines.values():
         s.set_linewidth(1.6)

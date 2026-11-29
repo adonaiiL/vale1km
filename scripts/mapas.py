@@ -97,6 +97,44 @@ def _t(s):
     return s.replace("&lt;", "<")
 
 
+def valores_extremos(campo):
+    """Retorna (mínimo, máximo) dos dados finitos, ignorando máscaras e NaN/inf."""
+    try:
+        dados = np.ma.masked_invalid(np.ma.asarray(campo, dtype=float)).compressed()
+    except (TypeError, ValueError):
+        return None, None
+    dados = dados[np.isfinite(dados)]
+    if dados.size == 0:
+        return None, None
+    return float(np.min(dados)), float(np.max(dados))
+
+
+def _formatar_extremo(valor):
+    if valor is None or not np.isfinite(valor):
+        return "—"
+    if np.isclose(valor, round(valor), rtol=0.0, atol=1e-6):
+        texto = f"{valor:,.0f}"
+        return texto.replace(",", ".")
+    casas = 2 if abs(valor) >= 1 else (3 if abs(valor) >= 0.01 else 4)
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "§").replace(".", ",").replace("§", ".").rstrip("0").rstrip(",")
+
+
+def texto_extremos(campo, prefixo=""):
+    minimo, maximo = valores_extremos(campo)
+    if minimo is None:
+        return f"{prefixo}Máx.: —  |  Mín.: —"
+    return f"{prefixo}Máx.: {_formatar_extremo(maximo)}  |  Mín.: {_formatar_extremo(minimo)}"
+
+
+def anotar_extremos(fig, campo, prefixo="", x=20, y=12, fontsize=15):
+    """Pequeno marcador de máximo/mínimo no rodapé da figura."""
+    fig.text(x / W, y / H, texto_extremos(campo, prefixo), ha="left", va="bottom",
+             fontsize=fontsize, color="#17212b", fontweight="bold",
+             bbox=dict(boxstyle="round,pad=0.28", facecolor="white", edgecolor="#687786", alpha=.94),
+             zorder=40)
+
+
 def figura(titulo, ctx, mosaico=False):
     fig = plt.figure(figsize=(W / DPI, H / DPI), dpi=DPI, facecolor="white")
     fig.text(20 / W, 1 - 128 / H, _t(titulo), fontsize=23, ha="left", va="baseline")
@@ -251,6 +289,13 @@ def mapa_simples(chave, ctx, campo, barbs=None, dest=None):
         if completos:
             ax.add_collection(LineCollection(completos, colors="k", linewidths=2.2, zorder=9))
     vetores(ax, ctx, legenda="uh" if chave == "rf" else True)
+    anotar_extremos(fig, campo, prefixo=f"{rot} | ")
+    if chave == "rf" and ctx.uh is not None:
+        if valores_extremos(ctx.uh)[0] is not None:
+            fig.text(20 / W, 43 / H, texto_extremos(ctx.uh, "UH 2–5 km 1 h | "),
+                     ha="left", va="bottom", fontsize=13, color="#17212b", fontweight="bold",
+                     bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#687786", alpha=.92),
+                     zorder=40)
     return fig
 
 
@@ -292,6 +337,10 @@ def mosaico(chave, ctx, paineis, shape):
         tk = ticks_legenda(levels, None, 8)
         cb.set_ticks(tk); cb.ax.set_xticklabels([f"{x:g}" for x in tk])
         cb.ax.tick_params(labelsize=12)
+        fig.text((px + aw / 2) / W, 1 - (py + ah + 88) / H, texto_extremos(campo),
+                 ha="center", va="top", fontsize=12, color="#17212b", fontweight="bold",
+                 bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#687786", alpha=.92),
+                 zorder=40)
         vetores(ax, ctx, legenda=False, rotulos=False, esc=0.62)
     fig.legend(handles=handles_legenda(), loc="lower center", ncol=4, fontsize=17, frameon=True,
                bbox_to_anchor=(0.5, 0.004), framealpha=.95)
@@ -326,6 +375,7 @@ def hodomap(ctx, mucape, alt, U, V, rm, lm, passo=8):
     ax.add_collection(LineCollection(segs, colors=cols, linewidths=2.4, zorder=10))
     ax.scatter(bx, by, s=26, c=bc, edgecolors="black", linewidths=.6, zorder=11)
     vetores(ax, ctx, legenda=True)
+    anotar_extremos(fig, mucape, prefixo="MUCAPE | ")
     # legenda de altura
     cax = fig.add_axes([60 / W, 85 / H, 700 / W, 26 / H])
     sm = plt.cm.ScalarMappable(cmap=cor, norm=matplotlib.colors.Normalize(0, 6))
