@@ -162,6 +162,68 @@ def calcular(col):
 
 
 def exportar_csv(col, c, caminho):
+    """CSV de perfil pronto para importação: pres,hght,temp,dwpt,drct,sknt.
+
+    Unidades: pressão hPa, altura MSL m, temperatura °C, direção em graus
+    meteorológicos e velocidade em nós. Separador vírgula, decimal ponto.
+    """
+    p = np.asarray(col["p"], dtype=float)
+    T = np.asarray(col["T"], dtype=float)
+    r = np.asarray(col["r"], dtype=float)
+    zagl = np.asarray(col["zagl"], dtype=float)
+    hght = np.asarray(col["zasl"], dtype=float) if "zasl" in col else zagl + float(col.get("hgt", 0.0))
+    u = np.asarray(col["u"], dtype=float)
+    v = np.asarray(col["v"], dtype=float)
+    if p.ndim != 1 or any(a.shape != p.shape for a in (T, r, zagl, hght, u, v)):
+        raise ValueError("Os campos verticais da sondagem precisam ter a mesma dimensão.")
+    if p.size < 2:
+        raise ValueError("A sondagem precisa conter pelo menos dois níveis.")
+
+    temp = T - 273.15
+    # Remove apenas supersaturação numérica residual: o arquivo de importação
+    # não deve apresentar temperatura de ponto de orvalho maior que T.
+    dwpt = np.minimum(t.dewpoint(p, r) - 273.15, temp)
+    speed_ms = np.hypot(u, v)
+    speed_kt = speed_ms * KT
+    direction = _ang(u, v)
+
+    valid = np.isfinite(p) & (p > 0) & np.isfinite(hght) & np.isfinite(temp) & np.isfinite(dwpt)
+    indices = np.flatnonzero(valid)
+    indices = indices[np.argsort(hght[indices], kind="stable")]
+
+    # Perfil da superfície ao topo; elimina níveis repetidos/não monotônicos.
+    levels = []
+    last_h, last_p = -np.inf, np.inf
+    for i in indices:
+        if hght[i] <= last_h + 1e-6 or p[i] >= last_p - 1e-6:
+            continue
+        levels.append(int(i))
+        last_h, last_p = float(hght[i]), float(p[i])
+    if len(levels) < 2:
+        raise ValueError("Não há níveis suficientes com altura crescente e pressão decrescente.")
+    depth = float(hght[levels[-1]] - hght[levels[0]])
+    if depth < 10000.0:
+        raise ValueError(f"A sondagem cobre {depth:.0f} m; o importador exige pelo menos 10 km.")
+
+    def fmt(value, decimals=2):
+        return "-9999" if not np.isfinite(value) else f"{float(value):.{decimals}f}"
+
+    os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
+    with open(caminho, "w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter=",", lineterminator="\n")
+        writer.writerow(["pres", "hght", "temp", "dwpt", "drct", "sknt"])
+        for i in levels:
+            if np.isfinite(u[i]) and np.isfinite(v[i]) and speed_ms[i] >= 0.5:
+                drct, sknt = fmt(direction[i], 1), fmt(speed_kt[i], 2)
+            else:
+                drct = sknt = "-9999"
+            writer.writerow([
+                fmt(p[i] / 100.0, 2), fmt(hght[i], 1),
+                fmt(temp[i], 2), fmt(dwpt[i], 2), drct, sknt,
+            ])
+
+
+def exportar_csv_completo(col, c, caminho):
     """Exporta o perfil vertical da sondagem e os diagnósticos usados no Skew-T.
 
     CSV localizado para pt-BR: separador ';' e casas decimais com vírgula.
@@ -254,7 +316,7 @@ def exportar_csv(col, c, caminho):
         "v10_m_s": numero(col.get("v10")),
     }
     profile_fields = [
-        "level_index", "pressure_hPa", "height_AGL_m", "temperature_C",
+        "level_index", "pressure_hPa", "height_AGL_m", "height_MSL_m", "temperature_C",
         "dewpoint_C", "virtual_temperature_C", "potential_temperature_K",
         "mixing_ratio_g_kg", "specific_humidity_g_kg", "relative_humidity_pct",
         "u_wind_m_s", "v_wind_m_s", "wind_speed_kt", "wind_direction_from_deg",
@@ -269,7 +331,9 @@ def exportar_csv(col, c, caminho):
             row = dict(base)
             row.update({
                 "level_index": str(i), "pressure_hPa": numero(p[i] / 100.0, 2),
-                "height_AGL_m": numero(z[i], 1), "temperature_C": numero(T[i] - 273.15, 2),
+                "height_AGL_m": numero(z[i], 1),
+                "height_MSL_m": numero(col.get("zasl", z + float(col.get("hgt", 0.0)))[i], 1),
+                "temperature_C": numero(T[i] - 273.15, 2),
                 "dewpoint_C": numero(td[i] - 273.15, 2), "virtual_temperature_C": numero(tv[i] - 273.15, 2),
                 "potential_temperature_K": numero(theta[i], 2), "mixing_ratio_g_kg": numero(r[i] * 1000.0, 3),
                 "specific_humidity_g_kg": numero((r[i] / (1.0 + r[i])) * 1000.0, 3),

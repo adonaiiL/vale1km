@@ -115,7 +115,7 @@ class Saida:
         for nome in ("WSPD10MAX", "W_UP_MAX", "W_DN_MAX", "W_MEAN", "GRPL_MAX", "HAIL_MAX2D", "UP_HELI_MAX"):
             if nome in w.variables:
                 nwp[nome] = np.asarray(np.ma.filled(w[nome][i], np.nan), dtype=float)
-        return dict(p=P, T=T, r=r, q=qv, zagl=agl, zasl=zm, u=U, v=V,
+        return dict(p=P, T=T, r=r, q=qv, zagl=agl, zasl=zm, hgt=zs[0], u=U, v=V,
                     ugrid=U_grade, vgrid=V_grade, w=Wm, refl3d=refl, u10=u10, v10=v10, nwp=nwp,
                     t2=np.array(w["T2"][i]), q2=np.array(w["Q2"][i]), psfc=np.array(w["PSFC"][i]),
                     chuva=np.array(w["RAINC"][i]) + np.array(w["RAINNC"][i]),
@@ -276,6 +276,7 @@ def coluna(est, S, lat, lon):
     """Coluna do ponto mais próximo (em graus) para a sondagem."""
     d = (S.lat - lat) ** 2 + ((S.lon - lon) * np.cos(np.radians(lat))) ** 2
     j, i = np.unravel_index(np.argmin(d), d.shape)
-    return dict(p=est["p"][:, j, i], T=est["T"][:, j, i], r=est["r"][:, j, i], zagl=est["zagl"][:, j, i],
-                u=est["u"][:, j, i], v=est["v"][:, j, i], w=est["w"][:, j, i], u10=float(est["u10"][j, i]),
-                v10=float(est["v10"][j, i])), (j, i)
+    return dict(p=est["p"][:, j, i], T=est["T"][:, j, i], r=est["r"][:, j, i],
+                zagl=est["zagl"][:, j, i], zasl=est["zasl"][:, j, i], hgt=float(est["hgt"][j, i]),
+                u=est["u"][:, j, i], v=est["v"][:, j, i], w=est["w"][:, j, i],
+                u10=float(est["u10"][j, i]), v10=float(est["v10"][j, i])), (j, i)

@@ -126,7 +126,8 @@ def salvar_estado(args, tag, est, S, c):
         return
     os.makedirs(args.estado, exist_ok=True)
     np.savez_compressed(os.path.join(args.estado, f"estado_{tag}.npz"), lat=S.lat.astype("f4"), lon=S.lon.astype("f4"),
-                        p=est["p"].astype("f4"), T=est["T"].astype("f4"), r=est["r"].astype("f4"), zagl=est["zagl"].astype("f4"),
+                        p=est["p"].astype("f4"), T=est["T"].astype("f4"), r=est["r"].astype("f4"),
+                        zagl=est["zagl"].astype("f4"), zasl=est["zasl"].astype("f4"), hgt=est["hgt"].astype("f4"),
                         u=est["u"].astype("f4"), v=est["v"].astype("f4"), w=est["w"].astype("f4"),
                         u10=est["u10"].astype("f4"), v10=est["v10"].astype("f4"), refl=c["refl"].astype("f4"))
 
@@ -171,7 +172,7 @@ def gerar(S, args, mun, rod):
         ctx = M.Ctx(S.lon, S.lat, init, quando, mun, rod, uh)
         manifesto["geom"] = dict(W=M.W, H=M.H, x0=20, y0=196, w=1985, h=float(min(1985 / float(ctx.ratio), 1648)),
                                  lon0=float(ctx.ext[0]), lon1=float(ctx.ext[1]), lat0=float(ctx.ext[2]), lat1=float(ctx.ext[3]))
-        arquivos, sond, sond_csv = {}, {}, {}
+        arquivos, sond, sond_csv, sond_csv_completo = {}, {}, {}, {}
 
         def produto(chave, fn):
             nome = f"{chave}_{tag}.png"
@@ -231,8 +232,11 @@ def gerar(S, args, mun, rod):
                 col.update(lon=lon, lat=lat, letra=letra, nome=nome, init=init, val=quando)
                 calc = S_.calcular(col)
                 nomecsv = f"sond_{letra}_{tag}.csv"
+                nomecsv_completo = f"sond_{letra}_{tag}_completo.csv"
                 S_.exportar_csv(col, calc, os.path.join(args.saida, nomecsv))
+                S_.exportar_csv_completo(col, calc, os.path.join(args.saida, nomecsv_completo))
                 sond_csv[letra] = nomecsv
+                sond_csv_completo[letra] = nomecsv_completo
                 fig = S_.figura(col, calc, inset)
                 try:
                     fig.savefig(os.path.join(args.saida, nomearq), dpi=150, facecolor="white")
@@ -243,7 +247,8 @@ def gerar(S, args, mun, rod):
                 traceback.print_exc()
                 manifesto["falhas"].append(f"sond_{letra} {tag}")
         brt = quando - timedelta(hours=3)
-        manifesto["tempos"].append(dict(utc=quando.strftime(FMT), brt=brt.strftime(FMT), mapas=arquivos, sondagens=sond, sondagens_csv=sond_csv, grade=grade))
+        manifesto["tempos"].append(dict(utc=quando.strftime(FMT), brt=brt.strftime(FMT), mapas=arquivos, sondagens=sond,
+                                        sondagens_csv=sond_csv, sondagens_csv_completo=sond_csv_completo, grade=grade))
         print(f"   {len(arquivos)} mapas, {len(sond)} sondagens", flush=True)
     caminho_manifesto = os.path.join(args.saida, "manifest.json")
     temporario = caminho_manifesto + ".tmp"

@@ -257,7 +257,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
   .downloads .download-format select{flex:1;min-width:0;min-height:46px;font-size:15px}
 }
 </style>
-<script src="viewer.js?v=16" defer></script>
+<script src="viewer.js?v=17" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Pular para o mapa</a>
@@ -303,7 +303,8 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
         <span>Formato</span>
         <select id="download-sounding-format" aria-label="Formato do download das sondagens">
           <option value="png">Imagem PNG</option>
-          <option value="csv">Dados CSV</option>
+          <option value="csv">CSV para importar (SHARPpy / CM1 / WRF)</option>
+          <option value="csv-completo">CSV completo (perfil + índices)</option>
         </select>
       </label>
       <button id="download-sounding" type="button" hidden>Baixar sondagem</button>

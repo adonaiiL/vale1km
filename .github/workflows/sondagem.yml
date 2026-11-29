@@ -74,18 +74,18 @@ jobs:
           case "$NOME" in (*[!A-Za-z0-9._-]*|"") echo "nome inválido"; exit 1;; esac
           ls estado_cache | head -20
           python scripts/sondagem_ponto.py --estado estado_cache --tempo "$TEMPO" --lat "$LAT" --lon "$LON" \
-            --init "$INIT" --saida "$NOME.png" --csv "$NOME.csv"
+            --init "$INIT" --saida "$NOME.png" --csv "$NOME.csv" --csv-completo "$NOME_completo.csv"
 
       - name: Publicar no release
         env:
           NOME: ${{ inputs.nome }}
         run: |
           gh release view vale1km > /dev/null 2>&1 || gh release create vale1km --title "Vale1Km (status e sondagens)" --notes "{}"
-          gh release upload vale1km "$NOME.png" "$NOME.csv" --clobber
-          # Mantém os 40 pedidos mais recentes, preservando PNG e CSV em pares.
+          gh release upload vale1km "$NOME.png" "$NOME.csv" "$NOME_completo.csv" --clobber
+          # Mantém os 40 pedidos mais recentes, agrupando PNG e os dois CSVs.
           gh release view vale1km --json assets --jq '
             [.assets[] | select(.name | test("^sond_.*\\.(png|csv)$"))]
-            | group_by(.name | sub("\\.(png|csv)$"; ""))
+            | group_by(.name | sub("_completo\\.csv$"; "") | sub("\\.(png|csv)$"; ""))
             | map({created: (map(.createdAt) | max), names: map(.name)})
             | sort_by(.created) | reverse | .[40:] | .[].names[]' \
             | while read -r a; do gh release delete-asset vale1km "$a" -y || true; done

@@ -798,25 +798,30 @@
   $('#download-sounding').addEventListener('click', () => {
     const formato = $('#download-sounding-format').value;
     if (state.showingPoint) {
-      const url = formato === 'csv' ? state.pick?.csvUrl : state.pick?.url;
-      const ext = formato === 'csv' ? 'csv' : 'png';
+      const completo = formato === 'csv-completo';
+      const url = formato === 'png' ? state.pick?.url
+        : (completo ? state.pick?.csvCompletoUrl : state.pick?.csvUrl);
+      const sufixo = formato === 'png' ? ".png" : (completo ? "_completo.csv" : ".csv");
       const lat = Number.isFinite(state.pick?.lat) ? state.pick.lat.toFixed(4) : 'ponto';
       const lon = Number.isFinite(state.pick?.lon) ? state.pick.lon.toFixed(4) : '';
-      if (!downloadExternal(url, `vale1km_sondagem_${lat}_${lon}.${ext}`)) {
-        avisoDownloadSondagem(formato === 'csv'
-          ? 'O CSV desta sondagem ainda não está disponível. Confira se a execução terminou e publicou os dois arquivos.'
-          : 'A imagem desta sondagem ainda não está disponível.');
+      if (!downloadExternal(url, `vale1km_sondagem_${lat}_${lon}${sufixo}`)) {
+        avisoDownloadSondagem(formato === 'png'
+          ? 'A imagem desta sondagem ainda não está disponível.'
+          : 'O CSV selecionado ainda não está disponível. Confira se a execução terminou e publicou os arquivos.');
       }
       return;
     }
     const entry = activeEntry();
-    const arquivo = formato === 'csv'
-      ? entry?.sondagens_csv?.[state.point]
-      : entry?.sondagens?.[state.point];
+    const arquivo = formato === 'png' ? entry?.sondagens?.[state.point]
+      : (formato === 'csv-completo'
+        ? entry?.sondagens_csv_completo?.[state.point]
+        : entry?.sondagens_csv?.[state.point]);
     if (!arquivo) {
-      avisoDownloadSondagem(formato === 'csv'
-        ? 'Não há CSV publicado para este ponto/horário. Atualize os resultados ou selecione outro horário.'
-        : 'Não há imagem de sondagem para este ponto/horário.');
+      avisoDownloadSondagem(formato === 'png'
+        ? 'Não há imagem de sondagem para este ponto/horário.'
+        : (formato === 'csv-completo'
+          ? 'Não há CSV completo publicado para este ponto/horário.'
+          : 'Não há CSV compatível publicado para este ponto/horário. Atualize os resultados ou selecione outro horário.'));
       return;
     }
     downloadFile(arquivo);
@@ -824,12 +829,15 @@
   $('#download-all-soundings').addEventListener('click', () => {
     const entry = activeEntry();
     const formato = $('#download-sounding-format').value;
-    const grupo = formato === 'csv' ? entry?.sondagens_csv : entry?.sondagens;
+    const grupo = formato === 'png' ? entry?.sondagens
+      : (formato === 'csv-completo' ? entry?.sondagens_csv_completo : entry?.sondagens_csv);
     const files = Object.values(grupo || {}).filter(Boolean);
     if (!files.length) {
-      avisoDownloadSondagem(formato === 'csv'
-        ? 'Não há arquivos CSV de sondagem para este horário nesta publicação.'
-        : 'Não há imagens de sondagem para este horário.');
+      avisoDownloadSondagem(formato === 'png'
+        ? 'Não há imagens de sondagem para este horário.'
+        : (formato === 'csv-completo'
+          ? 'Não há CSVs completos para este horário nesta publicação.'
+          : 'Não há CSVs compatíveis para este horário nesta publicação.'));
       return;
     }
     files.forEach((file, index) => window.setTimeout(() => downloadFile(file), index * 400));
@@ -1046,15 +1054,17 @@
             const assets = release.assets || [];
             const png = assets.find(asset => asset.name === `${pedido.nome}.png`);
             const csv = assets.find(asset => asset.name === `${pedido.nome}.csv`);
-            if (png?.browser_download_url && csv?.browser_download_url) {
+            const csvCompleto = assets.find(asset => asset.name === `${pedido.nome}_completo.csv`);
+            if (png?.browser_download_url && csv?.browser_download_url && csvCompleto?.browser_download_url) {
               state.pick = {
                 lat: pedido.lat, lon: pedido.lon,
                 url: png.browser_download_url,
                 csvUrl: csv.browser_download_url,
+                csvCompletoUrl: csvCompleto.browser_download_url,
               };
               state.showingPoint = true;
               finalizar();
-              showSondProgress(100, 'Sondagem pronta. PNG e CSV publicados.', 'ok');
+              showSondProgress(100, 'Sondagem pronta. PNG, CSV importável e CSV completo publicados.', 'ok');
               render();
               $('#fig').scrollIntoView({ block: 'start', behavior: 'smooth' });
               return;
