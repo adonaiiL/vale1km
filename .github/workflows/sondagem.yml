@@ -1,7 +1,7 @@
 name: Sondagem de um ponto
 
-# Gera a sondagem de qualquer ponto do domínio de 1 km a partir do estado 3D guardado pela última rodada
-# e publica o PNG como arquivo do release "vale1km" (a página mostra a imagem quando ela aparece).
+# Gera a sondagem de qualquer ponto do domínio de 1 km e publica PNG + CSV
+# como assets do release "vale1km".
 on:
   workflow_dispatch:
     inputs:
@@ -74,14 +74,18 @@ jobs:
           case "$NOME" in (*[!A-Za-z0-9._-]*|"") echo "nome inválido"; exit 1;; esac
           ls estado_cache | head -20
           python scripts/sondagem_ponto.py --estado estado_cache --tempo "$TEMPO" --lat "$LAT" --lon "$LON" \
-            --init "$INIT" --saida "$NOME.png"
+            --init "$INIT" --saida "$NOME.png" --csv "$NOME.csv"
 
       - name: Publicar no release
         env:
           NOME: ${{ inputs.nome }}
         run: |
           gh release view vale1km > /dev/null 2>&1 || gh release create vale1km --title "Vale1Km (status e sondagens)" --notes "{}"
-          gh release upload vale1km "$NOME.png" --clobber
-          # mantém só as 40 sondagens mais recentes
-          gh release view vale1km --json assets --jq '.assets | map(select(.name | startswith("sond_"))) | sort_by(.createdAt) | reverse | .[40:] | .[].name' \
+          gh release upload vale1km "$NOME.png" "$NOME.csv" --clobber
+          # Mantém os 40 pedidos mais recentes, preservando PNG e CSV em pares.
+          gh release view vale1km --json assets --jq '
+            [.assets[] | select(.name | test("^sond_.*\\.(png|csv)$"))]
+            | group_by(.name | sub("\\.(png|csv)$"; ""))
+            | map({created: (map(.createdAt) | max), names: map(.name)})
+            | sort_by(.created) | reverse | .[40:] | .[].names[]' \
             | while read -r a; do gh release delete-asset vale1km "$a" -y || true; done
