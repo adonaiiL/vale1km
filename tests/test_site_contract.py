@@ -71,5 +71,12 @@ class SiteContractTests(unittest.TestCase):
         self.assertNotRegex(self.js, r"(localStorage|sessionStorage)\.setItem\(['\"]token")
         self.assertIn("sessionStorage.removeItem('tk')", self.js)
 
+    def test_soundings_offer_csv_download_for_single_and_all_points(self):
+        self.assertIn('id="download-sounding-format"', self.html)
+        self.assertIn("entry?.sondagens_csv?.[state.point]", self.js)
+        self.assertIn("entry?.sondagens_csv", self.js)
+        self.assertIn("csvUrl", self.js)
+
+
 if __name__ == "__main__":
     unittest.main()

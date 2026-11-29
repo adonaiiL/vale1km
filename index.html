@@ -249,8 +249,15 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.download-format{display:flex;align-items:center;gap:6px;flex:0 0 auto;color:var(--muted);font-size:11px;white-space:nowrap}
+.download-format select{width:auto;min-width:118px;min-height:34px;padding:5px 8px}
+@media(max-width:980px){
+  .downloads .download-format{flex:1 1 100%;justify-content:flex-start}
+  .downloads .download-format select{flex:1;min-width:0;min-height:46px;font-size:15px}
+}
 </style>
-<script src="viewer.js?v=15" defer></script>
+<script src="viewer.js?v=16" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Pular para o mapa</a>
@@ -292,6 +299,13 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
     <div class="downloads">
       <button id="download-current" class="primary" type="button">Baixar imagem</button>
       <button id="gif-toggle" type="button" aria-expanded="false">Animação GIF</button>
+      <label id="download-sounding-format-wrap" class="download-format" hidden>
+        <span>Formato</span>
+        <select id="download-sounding-format" aria-label="Formato do download das sondagens">
+          <option value="png">Imagem PNG</option>
+          <option value="csv">Dados CSV</option>
+        </select>
+      </label>
       <button id="download-sounding" type="button" hidden>Baixar sondagem</button>
       <button id="download-all-soundings" type="button" hidden>Baixar todas</button>
       <button id="voltar-mapa" type="button" hidden>Voltar ao mapa</button>

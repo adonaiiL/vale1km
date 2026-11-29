@@ -333,7 +333,9 @@
       btn.setAttribute('aria-selected', String(selected));
       btn.setAttribute('aria-pressed', String(selected));
     });
-    $('#download-sounding').hidden = state.tab !== 'sondagem' && !state.showingPoint;
+    const mostrarDownloadSondagem = state.tab === 'sondagem' || state.showingPoint;
+    $('#download-sounding').hidden = !mostrarDownloadSondagem;
+    $('#download-sounding-format-wrap').hidden = !mostrarDownloadSondagem;
     $('#download-all-soundings').hidden = state.tab !== 'sondagem';
     $('#download-current').hidden = state.tab === 'sondagem' || state.showingPoint;
     $('#voltar-mapa').hidden = !state.showingPoint;
@@ -777,19 +779,60 @@
   $('#download-current').addEventListener('click', () => {
     const entry = activeEntry(); downloadFile(entry?.mapas?.[state.product]);
   });
+  function avisoDownloadSondagem(mensagem) {
+    const box = $('#sondagem-status');
+    box.hidden = false;
+    box.textContent = mensagem;
+  }
+  function downloadExternal(url, filename) {
+    if (!url) return false;
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename || '';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return true;
+  }
   $('#download-sounding').addEventListener('click', () => {
-    if (state.showingPoint && state.pick?.url) {
-      const link = document.createElement('a');
-      link.href = state.pick.url; link.target = '_blank'; link.rel = 'noopener';
-      document.body.appendChild(link); link.click(); link.remove();
+    const formato = $('#download-sounding-format').value;
+    if (state.showingPoint) {
+      const url = formato === 'csv' ? state.pick?.csvUrl : state.pick?.url;
+      const ext = formato === 'csv' ? 'csv' : 'png';
+      const lat = Number.isFinite(state.pick?.lat) ? state.pick.lat.toFixed(4) : 'ponto';
+      const lon = Number.isFinite(state.pick?.lon) ? state.pick.lon.toFixed(4) : '';
+      if (!downloadExternal(url, `vale1km_sondagem_${lat}_${lon}.${ext}`)) {
+        avisoDownloadSondagem(formato === 'csv'
+          ? 'O CSV desta sondagem ainda não está disponível. Confira se a execução terminou e publicou os dois arquivos.'
+          : 'A imagem desta sondagem ainda não está disponível.');
+      }
       return;
     }
-    const entry = activeEntry(); downloadFile(entry?.sondagens?.[state.point]);
+    const entry = activeEntry();
+    const arquivo = formato === 'csv'
+      ? entry?.sondagens_csv?.[state.point]
+      : entry?.sondagens?.[state.point];
+    if (!arquivo) {
+      avisoDownloadSondagem(formato === 'csv'
+        ? 'Não há CSV publicado para este ponto/horário. Atualize os resultados ou selecione outro horário.'
+        : 'Não há imagem de sondagem para este ponto/horário.');
+      return;
+    }
+    downloadFile(arquivo);
   });
   $('#download-all-soundings').addEventListener('click', () => {
     const entry = activeEntry();
-    const files = Object.values(entry?.sondagens || {}).filter(Boolean);
-    files.forEach((file, index) => window.setTimeout(() => downloadFile(file), index * 350));
+    const formato = $('#download-sounding-format').value;
+    const grupo = formato === 'csv' ? entry?.sondagens_csv : entry?.sondagens;
+    const files = Object.values(grupo || {}).filter(Boolean);
+    if (!files.length) {
+      avisoDownloadSondagem(formato === 'csv'
+        ? 'Não há arquivos CSV de sondagem para este horário nesta publicação.'
+        : 'Não há imagens de sondagem para este horário.');
+      return;
+    }
+    files.forEach((file, index) => window.setTimeout(() => downloadFile(file), index * 400));
   });
   $('#check-refresh').addEventListener('click', () => { loadManifest(); loadProgress(); });
   $('#tabs').addEventListener('click', (event) => {
@@ -991,28 +1034,36 @@
         return;
       }
       try {
-        const imagem = `https://raw.githubusercontent.com/${repo}/sondagens/${pedido.nome}.png?t=${Date.now()}`;
-        const imgRes = await fetch(imagem, { cache: 'no-store' });
-        if (imgRes.ok) {
-          const buf = await imgRes.arrayBuffer();
-          const b = new Uint8Array(buf);
-          const png = b.length > 1000 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-          if (png) {
-            if (state.pick?.objectUrl) URL.revokeObjectURL(state.pick.objectUrl);
-            const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }));
-            state.pick = { lat: pedido.lat, lon: pedido.lon, url, objectUrl: url };
-            state.showingPoint = true;
-            finalizar();
-            showSondProgress(100, 'Sondagem pronta. Ela substitui o mapa.', 'ok');
-            render();
-            $('#fig').scrollIntoView({ block: 'start', behavior: 'smooth' });
-            return;
+        const decorrido = Date.now() - pedido.t0;
+        if (!pedido.proximaChecagemRelease || Date.now() >= pedido.proximaChecagemRelease) {
+          pedido.proximaChecagemRelease = Date.now() + 15000;
+          const releaseRes = await fetch(`https://api.github.com/repos/${repo}/releases/tags/vale1km?_=${Date.now()}`,
+            { headers, cache: 'no-store' });
+          if (releaseRes.status === 403 || releaseRes.status === 429) {
+            pedido.proximaChecagemRelease = Date.now() + 60000;
+          } else if (releaseRes.ok) {
+            const release = await releaseRes.json();
+            const assets = release.assets || [];
+            const png = assets.find(asset => asset.name === `${pedido.nome}.png`);
+            const csv = assets.find(asset => asset.name === `${pedido.nome}.csv`);
+            if (png?.browser_download_url && csv?.browser_download_url) {
+              state.pick = {
+                lat: pedido.lat, lon: pedido.lon,
+                url: png.browser_download_url,
+                csvUrl: csv.browser_download_url,
+              };
+              state.showingPoint = true;
+              finalizar();
+              showSondProgress(100, 'Sondagem pronta. PNG e CSV publicados.', 'ok');
+              render();
+              $('#fig').scrollIntoView({ block: 'start', behavior: 'smooth' });
+              return;
+            }
           }
         }
         let pct = Math.min(88, 8 + Math.round((Date.now() - pedido.t0) / 1600));
         let msg = 'Na fila do GitHub';
         let eta = { texto: 'estimando o tempo…', ms: null, certo: false };
-        const decorrido = Date.now() - pedido.t0;
         const runsRes = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/sondagem.yml/runs?per_page=8&event=workflow_dispatch`, { headers, cache: 'no-store' });
         if (runsRes.ok) {
           const runs = await runsRes.json();
@@ -1027,7 +1078,7 @@
               const acabou = Date.parse(run.updated_at || run.created_at);
               if (Number.isFinite(acabou) && Date.now() - acabou > 180000) {
                 finalizar();
-                showSondProgress(100, 'O job terminou, mas a imagem não apareceu. Veja o passo "Publicar a imagem no site" no log.', 'bad');
+                showSondProgress(100, 'O job terminou, mas os arquivos PNG/CSV não apareceram no release. Veja o passo "Publicar no release" no log.', 'bad');
                 return;
               }
               pct = 96;
