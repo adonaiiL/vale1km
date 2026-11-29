@@ -289,13 +289,10 @@ def mapa_simples(chave, ctx, campo, barbs=None, dest=None):
         if completos:
             ax.add_collection(LineCollection(completos, colors="k", linewidths=2.2, zorder=9))
     vetores(ax, ctx, legenda="uh" if chave == "rf" else True)
-    anotar_extremos(fig, campo, prefixo=f"{rot} | ")
-    if chave == "rf" and ctx.uh is not None:
-        if valores_extremos(ctx.uh)[0] is not None:
-            fig.text(20 / W, 43 / H, texto_extremos(ctx.uh, "UH 2–5 km 1 h | "),
-                     ha="left", va="bottom", fontsize=13, color="#17212b", fontweight="bold",
-                     bbox=dict(boxstyle="round,pad=0.22", facecolor="white", edgecolor="#687786", alpha=.92),
-                     zorder=40)
+    prefixo = f"{rot} | "
+    if chave == "rf" and ctx.uh is not None and valores_extremos(ctx.uh)[0] is not None:
+        prefixo += texto_extremos(ctx.uh, "UH 2–5 km 1 h | ") + "  "
+    anotar_extremos(fig, campo, prefixo=prefixo, fontsize=13 if chave == "rf" else 15)
     return fig
 
 
