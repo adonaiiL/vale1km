@@ -11,7 +11,7 @@ on:
       - 'scripts/plotar.py'
       - 'scripts/mapas.py'
       - 'scripts/sondagem.py'
-      - 'scripts/sondagem_ponto.py'
+      - '.github/requirements/wrf.txt'
       - 'scripts/vetores.py'
       - 'scripts/dominio.py'
       - '.github/workflows/deploy-site.yml'
@@ -43,6 +43,13 @@ jobs:
     steps:
       - name: Baixar o código da interface
         uses: actions/checkout@v4
+
+      - name: Configurar Python para pós-processamento
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/requirements/wrf.txt
 
       - name: Recuperar e processar os resultados da última rodada WRF
         id: processar
@@ -146,7 +153,7 @@ jobs:
             echo "Pós-processamento: ICON $INIT; janela $INI até $FIM; mapas a cada $PASSO h."
             export VALE1KM_INIT="$INIT"
             bash scripts/progresso.sh 85 "WRF terminou. Gerando mapas e sondagens"
-            python -m pip install --disable-pip-version-check numpy scipy matplotlib netCDF4
+            python -m pip install --disable-pip-version-check --requirement .github/requirements/wrf.txt
             python scripts/plotar.py --wrf recuperado/wrf --init "$INIT" --ini "$INI" --fim "$FIM" \
               --passo "$PASSO" --saida site/resultados --estado estado_cache
             test -s site/resultados/manifest.json
@@ -212,10 +219,42 @@ jobs:
           PY
             fi
           fi
+          export VALE1KM_SOURCE_RUN_ID="$RUN_ID"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("site/resultados/manifest.json")
+          doc = json.loads(p.read_text(encoding="utf-8"))
+          source = os.environ.get("VALE1KM_SOURCE_RUN_ID", "").strip()
+          if source:
+              doc["source_run_id"] = int(source)
+          tmp = p.with_suffix(".json.tmp")
+          tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+          os.replace(tmp, p)
+          print("source_run_id:", doc.get("source_run_id"))
+          PY
           echo "wrf_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Salvar cache 3D com alturas MSL para sondagens sob demanda
+      - name: Verificar se o cache 3D já existe
+        id: cache_estado_existente
         if: success() && steps.processar.outputs.wrf_run_id != '' && hashFiles('estado_cache/*.npz') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ steps.processar.outputs.wrf_run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="estado-msl-v2-${SOURCE_RUN_ID}"
+          if total="$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?key=${key}&per_page=1" --jq '.total_count // 0' 2>/dev/null)"; then
+            if [[ "$total" =~ ^[0-9]+$ ]] && (( total > 0 )); then exists=true; else exists=false; fi
+          else
+            # Se a API não responder, não arrisca falhar a publicação tentando duplicar o cache.
+            exists=true
+          fi
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
+      - name: Salvar cache 3D com alturas MSL para sondagens sob demanda
+        if: success() && steps.cache_estado_existente.outputs.exists == 'false' && steps.processar.outputs.wrf_run_id != '' && hashFiles('estado_cache/*.npz') != ''
         uses: actions/cache/save@v4
         with:
           path: estado_cache

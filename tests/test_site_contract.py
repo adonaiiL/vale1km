@@ -78,6 +78,8 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("entry?.sondagens_csv?.[state.point]", self.js)
         self.assertIn("entry?.sondagens_csv_completo?.[state.point]", self.js)
         self.assertIn("csvCompletoUrl", self.js)
+        self.assertIn("state.manifest?.source_run_id", self.js)
+        self.assertIn("source_run_id: sourceRunId", self.js)
 
 
 if __name__ == "__main__":

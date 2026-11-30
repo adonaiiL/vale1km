@@ -1175,6 +1175,12 @@
     const token = $('#token').value.trim();
     if (!repoValido(repo)) { box.hidden = false; box.textContent = 'Informe um repositório válido no formato usuario/repositorio.'; return; }
     if (!token) { box.hidden = false; box.textContent = 'Cole o token do GitHub na seção Nova rodada. Ele não será salvo pelo visualizador.'; return; }
+    const sourceRunId = String(state.manifest?.source_run_id ?? '');
+    if (!/^\\d+$/.test(sourceRunId)) {
+      box.hidden = false;
+      box.textContent = 'O manifesto ainda não identifica a execução WRF deste horário. Atualize os resultados do site antes de gerar uma sondagem de ponto.';
+      return;
+    }
     const tempo = entry.utc.replace(/\D/g, '').slice(0, 10);
     const lat = state.pick.lat.toFixed(4);
     const lon = state.pick.lon.toFixed(4);
@@ -1187,7 +1193,7 @@
       const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/sondagem.yml/dispatches`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref: 'main', inputs: { lat, lon, tempo, init: state.manifest?.init || '', nome } }),
+        body: JSON.stringify({ ref: 'main', inputs: { lat, lon, tempo, init: state.manifest?.init || '', source_run_id: sourceRunId, nome } }),
       });
       if (response.status !== 204) {
         const detail = await response.text();
