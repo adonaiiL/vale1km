@@ -71,3 +71,6 @@ jobs:
 
       - name: Verificar sintaxe do visualizador JavaScript
         run: node --check viewer.js
+
+      - name: Verificar sintaxe YAML de todos os workflows
+        run: ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].sort.each { |f| YAML.parse_file(f); puts "YAML OK: #{f}" }'

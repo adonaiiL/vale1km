@@ -120,7 +120,9 @@ jobs:
       - name: Auditar perfil no horário selecionado
         env:
           AUDIT_TIME: ${{ steps.horario.outputs.time }}
-        run: python scripts/diagnostico_sondagem.py --wrf extracted/wrf --time "$AUDIT_TIME" --out sondagem-audit
+          SOURCE_RUN_ID: ${{ steps.fonte.outputs.run_id }}
+          SOURCE_ARTIFACT: ${{ steps.fonte.outputs.artifact_name }}
+        run: python scripts/diagnostico_sondagem.py --wrf extracted/wrf --time "$AUDIT_TIME" --out sondagem-audit --source-run-id "$SOURCE_RUN_ID" --source-artifact "$SOURCE_ARTIFACT"
       - name: Adicionar relatório ao resumo
         if: always()
         run: if [ -f sondagem-audit/report.md ]; then cat sondagem-audit/report.md >> "$GITHUB_STEP_SUMMARY"; fi

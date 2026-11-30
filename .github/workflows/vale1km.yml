@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   rodar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     env:
       GH_TOKEN: ${{ github.token }}
@@ -151,7 +151,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: wrf_install
-          key: wrf-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
+          key: wrf-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Restaurar árvore de compilação (se uma tentativa anterior falhou)
         if: inputs.modo == 'baixar_e_rodar' && steps.cache_wrf.outputs.cache-hit != 'true'
@@ -159,7 +159,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: wrf_build
-          key: wrf-arvore-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
+          key: wrf-arvore-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Compilar WRF e WPS (só na primeira vez; 30 a 60 min)
         id: compilar
@@ -171,14 +171,14 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: wrf_build
-          key: wrf-arvore-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
+          key: wrf-arvore-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Guardar WRF compilado
         if: inputs.modo == 'baixar_e_rodar' && steps.cache_wrf.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: wrf_install
-          key: wrf-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
+          key: wrf-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Restaurar dados estáticos (geog)
         if: inputs.modo == 'baixar_e_rodar'
@@ -186,7 +186,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: geog_mini
-          key: geog-v2-${{ runner.os }}-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
+          key: geog-v2-ubuntu-26.04-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
 
       - name: Montar dados estáticos (só na primeira vez)
         if: inputs.modo == 'baixar_e_rodar' && steps.cache_geog.outputs.cache-hit != 'true'
@@ -197,7 +197,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: geog_mini
-          key: geog-v2-${{ runner.os }}-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
+          key: geog-v2-ubuntu-26.04-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
 
       - name: Instalar bibliotecas Python
         if: inputs.modo == 'baixar_e_rodar'
@@ -209,7 +209,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: thompson_cache
-          key: thompson-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
+          key: thompson-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
 
       - name: Rodar WPS e WRF (9 km, 3 km e 1 km)
         id: rodar_wrf
@@ -223,7 +223,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: thompson_cache
-          key: thompson-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
+          key: thompson-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
 
       # O WRF usa ':' nos timestamps dos nomes NetCDF. O upload-artifact
       # rejeita esse caractere, então preservamos os nomes originais dentro de TAR.
