@@ -227,7 +227,10 @@ jobs:
           doc = json.loads(p.read_text(encoding="utf-8"))
           source = os.environ.get("VALE1KM_SOURCE_RUN_ID", "").strip()
           if source:
-              doc["source_run_id"] = int(source)
+              if any(Path("estado_cache").glob("estado_*.npz")):
+                  doc["source_run_id"] = int(source)
+              else:
+                  doc.pop("source_run_id", None)
           tmp = p.with_suffix(".json.tmp")
           tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
           os.replace(tmp, p)

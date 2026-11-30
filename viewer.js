@@ -1176,7 +1176,7 @@
     if (!repoValido(repo)) { box.hidden = false; box.textContent = 'Informe um repositório válido no formato usuario/repositorio.'; return; }
     if (!token) { box.hidden = false; box.textContent = 'Cole o token do GitHub na seção Nova rodada. Ele não será salvo pelo visualizador.'; return; }
     const sourceRunId = String(state.manifest?.source_run_id ?? '');
-    if (!/^\\d+$/.test(sourceRunId)) {
+    if (!/^\d+$/.test(sourceRunId)) {
       box.hidden = false;
       box.textContent = 'O manifesto ainda não identifica a execução WRF deste horário. Atualize os resultados do site antes de gerar uma sondagem de ponto.';
       return;
