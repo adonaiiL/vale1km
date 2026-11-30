@@ -13,6 +13,12 @@ on:
       - 'scripts/validar_diagnosticos.py'
       - 'scripts/gerar_namelists.py'
       - 'scripts/qa_wrf_artifact.py'
+      - 'scripts/icon2wps.py'
+      - 'scripts/rodar_wrf.sh'
+      - 'scripts/metgrid_niveis.py'
+      - 'scripts/icon2wps.py'
+      - 'scripts/rodar_wrf.sh'
+      - 'scripts/metgrid_niveis.py'
       - 'viewer.js'
       - 'index.html'
       - 'tests/**'
@@ -64,8 +70,11 @@ jobs:
       - name: Instalar dependências dos diagnósticos
         run: python -m pip install --disable-pip-version-check --requirement .github/requirements/tests.txt
 
-      - name: Verificar sintaxe dos scripts
+      - name: Verificar sintaxe dos scripts Python
         run: python -m compileall -q scripts tests
+
+      - name: Verificar sintaxe do runner WPS/WRF
+        run: bash -n scripts/rodar_wrf.sh
 
       - name: Executar testes de regressão
         run: python -m unittest discover -s tests -v

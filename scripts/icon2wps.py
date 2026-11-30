@@ -116,6 +116,28 @@ def escrever_campo(f, data, nome, unidade, desc, nivel, campo, la, lo, fonte="IC
 SUPERFICIE = 200100.0
 
 
+def escrever_perfil_vertical(f, data_wps, niveis_hpa, T, U, V, RH, GHT, la, lo):
+    """Escreve os níveis ICON para WPS, incluindo PRESSURE exigido por METGRID.TBL.ARW.
+
+    PRESSURE contém a pressão em Pa em cada ponto da superfície isobárica. O WPS
+    usa esse campo para derivar PRES e materializar num_metgrid_levels no met_em.
+    """
+    campos = (("TT", "K", "Temperature", T),
+              ("UU", "m s-1", "U", U),
+              ("VV", "m s-1", "V", V),
+              ("RH", "%", "Relative Humidity", RH),
+              ("GHT", "m", "Height", GHT))
+    for k, nivel_hpa in enumerate(niveis_hpa):
+        nivel_pa = float(nivel_hpa) * 100.0
+        forma = np.asarray(T[k]).shape
+        if any(np.asarray(campo[k]).shape != forma for _, _, _, campo in campos):
+            raise ValueError(f"Campos verticais com grades incompatíveis no nível {nivel_hpa} hPa.")
+        pressao = np.full(forma, nivel_pa, dtype=np.float32)
+        escrever_campo(f, data_wps, "PRESSURE", "Pa", "Pressure", nivel_pa, pressao, la, lo)
+        for nome, unidade, descricao, campo in campos:
+            escrever_campo(f, data_wps, nome, unidade, descricao, nivel_pa, campo[k], la, lo)
+
+
 # ---------------------------------------------------------------- conversão de um horário
 def converter_horario(idx, passo, ti_path, saida_dir, data_wps, ler=ler_nc):
     def L(tipo, par, nivel=None, p=passo, obrig=True):
@@ -181,13 +203,7 @@ def converter_horario(idx, passo, ti_path, saida_dir, data_wps, ler=ler_nc):
     os.makedirs(saida_dir, exist_ok=True)
     caminho = os.path.join(saida_dir, "FILE:" + data_wps[:13])
     with open(caminho, "wb") as f:
-        for k, n in enumerate(niveis):
-            p = n * 100.0
-            escrever_campo(f, data_wps, "TT", "K", "Temperature", p, T[k], la, lo)
-            escrever_campo(f, data_wps, "UU", "m s-1", "U", p, U[k], la, lo)
-            escrever_campo(f, data_wps, "VV", "m s-1", "V", p, V[k], la, lo)
-            escrever_campo(f, data_wps, "RH", "%", "Relative Humidity", p, RH[k], la, lo)
-            escrever_campo(f, data_wps, "GHT", "m", "Height", p, GHT[k], la, lo)
+        escrever_perfil_vertical(f, data_wps, niveis, T, U, V, RH, GHT, la, lo)
         s = SUPERFICIE
         escrever_campo(f, data_wps, "TT", "K", "Temperature at 2 m", s, t2, la, lo)
         escrever_campo(f, data_wps, "RH", "%", "Relative Humidity at 2 m", s, rh2, la, lo)

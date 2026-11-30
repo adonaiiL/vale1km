@@ -50,11 +50,12 @@ for i in $(seq 1 "$NDOM"); do
 done
 arq=(met_em.d01.*.nc)
 primeiro="${arq[0]}"
-NIVEIS=$(python - "$primeiro" <<'PY'
-import sys, netCDF4
-print(netCDF4.Dataset(sys.argv[1]).dimensions["num_metgrid_levels"].size)
-PY
-)
+echo "validando perfil vertical em $primeiro"
+NIVEIS=$(python "$RAIZ/scripts/metgrid_niveis.py" "$primeiro") || \
+  falhou "met_em não contém um perfil PRES válido; confira os registros PRESSURE gerados pelo conversor ICON" metgrid.log
+if [[ ! "$NIVEIS" =~ ^[0-9]+$ ]] || (( NIVEIS < 2 )); then
+  falhou "número inválido de níveis no met_em: '$NIVEIS'" metgrid.log
+fi
 echo "níveis do met_em: $NIVEIS"
 
 bash "$RAIZ/scripts/progresso.sh" 28 "Gerando condições de contorno (real)"
