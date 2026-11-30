@@ -1,24 +1,23 @@
 name: Diagnostico independente da sondagem
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/diagnostico_sondagem.py'
-      - '.github/workflows/diagnostico-sondagem.yml'
   workflow_dispatch:
     inputs:
       run_id:
-        description: "ID da execução Vale1Km com os dados WRF brutos"
-        required: true
-        default: "45372699705"
+        description: "ID da execução Vale1Km (vazio = localizar a mais recente com artefato)"
+        required: false
+        default: ""
         type: string
       artifact_name:
-        description: "Nome do artefato WRF bruto"
-        required: true
-        default: "wrf-brutos-d03-2026-11-24T06"
+        description: "Nome do artefato WRF bruto (vazio = localizar automaticamente)"
+        required: false
+        default: ""
         type: string
-
+      valid_time:
+        description: "Horário válido UTC AAAA-MM-DDTHH (vazio = último registro disponível)"
+        required: false
+        default: ""
+        type: string
 permissions:
   contents: read
   actions: read
@@ -33,11 +32,51 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Selecionar a última rodada WRF com artefato bruto
+        id: fonte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.run_id }}
+          REQUESTED_ARTIFACT: ${{ inputs.artifact_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id="$REQUESTED_RUN_ID"
+          artifact_name="$REQUESTED_ARTIFACT"
+          find_artifact() {
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1/artifacts?per_page=100" \
+              --jq '[.artifacts[]? | select(.expired == false and (.name | startswith("wrf-brutos-d03-")))] | sort_by(.created_at) | last // empty'
+          }
+          if [[ -n "$run_id" ]]; then
+            [[ "$run_id" =~ ^[0-9]+$ ]] || { echo "run_id precisa ser numérico"; exit 2; }
+            if [[ -z "$artifact_name" ]]; then
+              item="$(find_artifact "$run_id")"
+              artifact_name="$(jq -r '.name // empty' <<< "$item")"
+            fi
+          else
+            [[ -z "$artifact_name" ]] || { echo "Informe run_id junto com artifact_name, ou deixe ambos vazios."; exit 2; }
+            while IFS= read -r candidate; do
+              [[ -n "$candidate" ]] || continue
+              item="$(find_artifact "$candidate")"
+              if [[ -n "$item" ]]; then
+                run_id="$candidate"
+                artifact_name="$(jq -r '.name' <<< "$item")"
+                break
+              fi
+            done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/vale1km.yml/runs?per_page=100" \
+              --jq '.workflow_runs[]? | select(.conclusion == "success") | .id')
+          fi
+          [[ -n "$run_id" && -n "$artifact_name" ]] || { echo "Nenhum artefato WRF bruto não expirado foi encontrado."; exit 3; }
+          [[ "$artifact_name" == wrf-brutos-d03-* ]] || { echo "Nome de artefato inesperado: $artifact_name"; exit 4; }
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
+          echo "Origem selecionada: run $run_id / $artifact_name"
+
       - name: Baixar artefato bruto já existente
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artifact_name || 'wrf-brutos-d03-2026-11-24T06' }}
-          run-id: ${{ inputs.run_id || '45372699705' }}
+          name: ${{ steps.fonte.outputs.artifact_name }}
+          run-id: ${{ steps.fonte.outputs.run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: source-artifact
@@ -50,10 +89,38 @@ jobs:
           mkdir -p extracted
           tar -xf "$TAR_FILE" -C extracted
           test -n "$(find extracted/wrf -maxdepth 1 -name 'wrfout_d03_*' -print -quit)"
+      - name: Configurar Python e cache de dependências
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/requirements/diagnostico.txt
       - name: Instalar dependências
-        run: python -m pip install --disable-pip-version-check numpy scipy netCDF4 metpy
-      - name: Auditar o perfil 18Z
-        run: python scripts/diagnostico_sondagem.py --wrf extracted/wrf --time 2026-11-24T18 --out sondagem-audit
+        run: python -m pip install --disable-pip-version-check --requirement .github/requirements/diagnostico.txt
+      - name: Definir horário da auditoria
+        id: horario
+        env:
+          VALID_TIME: ${{ inputs.valid_time }}
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import glob, os
+          from datetime import datetime
+          from netCDF4 import Dataset, chartostring
+          requested = os.environ.get("VALID_TIME", "").strip()
+          if requested:
+              dt = datetime.strptime(requested, "%Y-%m-%dT%H")
+          else:
+              files = sorted(glob.glob("extracted/wrf/wrfout_d03_*"))
+              if not files: raise SystemExit("Nenhum wrfout_d03 foi extraído.")
+              with Dataset(files[-1]) as nc:
+                  stamps = chartostring(nc.variables["Times"][:])
+                  dt = datetime.strptime(str(stamps[-1]), "%Y-%m-%d_%H:%M:%S")
+          print("time=" + dt.strftime("%Y-%m-%dT%H"))
+          PY
+      - name: Auditar perfil no horário selecionado
+        env:
+          AUDIT_TIME: ${{ steps.horario.outputs.time }}
+        run: python scripts/diagnostico_sondagem.py --wrf extracted/wrf --time "$AUDIT_TIME" --out sondagem-audit
       - name: Adicionar relatório ao resumo
         if: always()
         run: if [ -f sondagem-audit/report.md ]; then cat sondagem-audit/report.md >> "$GITHUB_STEP_SUMMARY"; fi

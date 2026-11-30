@@ -6,19 +6,20 @@ on:
     paths:
       - 'scripts/qa_wrf_artifact.py'
       - 'scripts/termo.py'
+      - '.github/requirements/qa.txt'
       - 'scripts/leitura.py'
       - '.github/workflows/qa-wrf-artifact.yml'
   workflow_dispatch:
     inputs:
       run_id:
-        description: "ID da execucao WRF que contem o artefato"
-        required: true
-        default: "44285670958"
+        description: "ID da execução WRF (vazio = localizar a mais recente com artefato)"
+        required: false
+        default: ""
         type: string
       artifact_name:
-        description: "Nome do artefato bruto"
-        required: true
-        default: "wrf-brutos-d03-2026-11-18T06"
+        description: "Nome do artefato bruto (vazio = localizar no run informado)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -33,19 +34,58 @@ jobs:
   validar:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      SOURCE_RUN_ID: ${{ inputs.run_id || '44285670958' }}
-      SOURCE_ARTIFACT: ${{ inputs.artifact_name || 'wrf-brutos-d03-2026-11-18T06' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Baixar o artefato da rodada existente
+          cache: pip
+          cache-dependency-path: .github/requirements/qa.txt
+      - name: Selecionar a última rodada WRF com artefato bruto
+        id: fonte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN_ID: ${{ inputs.run_id }}
+          REQUESTED_ARTIFACT: ${{ inputs.artifact_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id="$REQUESTED_RUN_ID"
+          artifact_name="$REQUESTED_ARTIFACT"
+          find_artifact() {
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1/artifacts?per_page=100" \
+              --jq '[.artifacts[]? | select(.expired == false and (.name | startswith("wrf-brutos-d03-")))] | sort_by(.created_at) | last // empty'
+          }
+          if [[ -n "$run_id" ]]; then
+            [[ "$run_id" =~ ^[0-9]+$ ]] || { echo "run_id precisa ser numérico"; exit 2; }
+            if [[ -z "$artifact_name" ]]; then
+              item="$(find_artifact "$run_id")"
+              artifact_name="$(jq -r '.name // empty' <<< "$item")"
+            fi
+          else
+            [[ -z "$artifact_name" ]] || { echo "Informe run_id junto com artifact_name, ou deixe ambos vazios para seleção automática."; exit 2; }
+            while IFS= read -r candidate; do
+              [[ -n "$candidate" ]] || continue
+              item="$(find_artifact "$candidate")"
+              if [[ -n "$item" ]]; then
+                run_id="$candidate"
+                artifact_name="$(jq -r '.name' <<< "$item")"
+                break
+              fi
+            done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/vale1km.yml/runs?per_page=100" \
+              --jq '.workflow_runs[]? | select(.conclusion == "success") | .id')
+          fi
+          [[ -n "$run_id" && -n "$artifact_name" ]] || { echo "Nenhum artefato WRF bruto não expirado foi encontrado."; exit 3; }
+          [[ "$artifact_name" == wrf-brutos-d03-* ]] || { echo "Nome de artefato inesperado: $artifact_name"; exit 4; }
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
+          echo "Origem selecionada: run $run_id / $artifact_name"
+
+      - name: Baixar o artefato da rodada selecionada
         uses: actions/download-artifact@v4
         with:
-          name: ${{ env.SOURCE_ARTIFACT }}
-          run-id: ${{ env.SOURCE_RUN_ID }}
+          name: ${{ steps.fonte.outputs.artifact_name }}
+          run-id: ${{ steps.fonte.outputs.run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: source-artifact
@@ -59,10 +99,13 @@ jobs:
           tar -xf "$tar_file" -C extracted
           test -n "$(find extracted/wrf -maxdepth 1 -type f -name 'wrfout_d03_*' -print -quit)"
           test -n "$(find extracted/wrf -maxdepth 1 -type f -name 'auxhist2_d03_*' -print -quit)"
-      - name: Instalar dependencias
-        run: python -m pip install --upgrade numpy scipy netCDF4
+      - name: Instalar dependências da auditoria
+        run: python -m pip install --disable-pip-version-check --requirement .github/requirements/qa.txt
       - name: Auditar UH e vorticidade sem rodar WRF
-        run: python scripts/qa_wrf_artifact.py --wrf extracted/wrf --report-dir qa-output
+        env:
+          SOURCE_RUN_ID: ${{ steps.fonte.outputs.run_id }}
+          SOURCE_ARTIFACT: ${{ steps.fonte.outputs.artifact_name }}
+        run: python scripts/qa_wrf_artifact.py --wrf extracted/wrf --report-dir qa-output --source-run-id "$SOURCE_RUN_ID" --source-artifact "$SOURCE_ARTIFACT"
       - name: Mostrar auditoria no resumo
         if: always()
         run: |

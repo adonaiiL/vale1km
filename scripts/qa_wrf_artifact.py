@@ -112,7 +112,7 @@ def compare_fields(native, derived):
             "rmse": float(np.sqrt(np.mean(error ** 2))),
             "bias_derived_minus_native": float(np.mean(error))}
 
-def run(wrf_dir, out_dir):
+def run(wrf_dir, out_dir, source_run_id=None, source_artifact=None):
     wrf_files = sorted(wrf_dir.glob("wrfout_d03_*"))
     aux_files = sorted(wrf_dir.glob("auxhist2_d03_*"))
     if not wrf_files or not aux_files:
@@ -218,7 +218,10 @@ def run(wrf_dir, out_dir):
 
     valid_comps = [item for item in comparisons if item is not None and item["n"]]
     report = {
-        "source": {"wrf_workflow_run_id": 44285670958, "artifact": "wrf-brutos-d03-2026-11-18T06"},
+        "source": {
+            "wrf_workflow_run_id": int(source_run_id) if str(source_run_id or "").isdigit() else None,
+            "artifact": source_artifact,
+        },
         "inventory": {
             "wrfout_file_count": len(wrf_files), "auxhist2_file_count": len(aux_files),
             "wrfout_record_count": len(wrf_records), "auxhist2_record_count": len(aux_records),
@@ -305,5 +308,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--wrf", type=Path, required=True)
     parser.add_argument("--report-dir", type=Path, default=Path("qa-output"))
+    parser.add_argument("--source-run-id", default="")
+    parser.add_argument("--source-artifact", default="")
     args = parser.parse_args()
-    run(args.wrf, args.report_dir)
+    run(args.wrf, args.report_dir, args.source_run_id, args.source_artifact)

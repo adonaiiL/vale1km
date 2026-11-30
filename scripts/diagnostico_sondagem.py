@@ -128,7 +128,7 @@ def audit(file,when,lat,lon):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--wrf",required=True)
-    ap.add_argument("--time",default="2026-11-24T18");ap.add_argument("--out",default="sondagem-audit")
+    ap.add_argument("--time",required=True);ap.add_argument("--out",default="sondagem-audit")
     a=ap.parse_args();when=datetime.strptime(a.time,"%Y-%m-%dT%H")
     files=sorted(Path(a.wrf).glob("wrfout_d03_*"))
     if not files: raise SystemExit("wrfout_d03 não encontrado")
@@ -149,16 +149,18 @@ def main():
         with (out/f"{name}_profile.csv").open("w",newline="",encoding="utf-8") as f:
             w=csv.writer(f);w.writerow(["p_hPa","z_m_AGL","T_C","Td_C","QVAPOR_gkg"])
             w.writerows(zip(prof["p_hPa"],prof["z_m"],prof["T_C"],prof["Td_C"],prof["QVAPOR_gkg"]))
-    # Valores transcritos do quadro PCL da captura Pivotal fornecida (ICON 06Z F012).
+    # Valores da captura Pivotal original: ICON 06Z F012, válida em 2026-11-24 18Z.
     reference={"SFC":{"CAPE":1989,"CIN":0,"LCL":670,"LFC":670,"EL":13285},
       "ML":{"CAPE":1116,"CIN":-14,"LCL":928,"LFC":1866,"EL":12613},
       "FCST":{"CAPE":1756,"CIN":0,"LCL":1290,"LFC":1290,"EL":13110},
       "MU":{"CAPE":1989,"CIN":0,"LCL":670,"LFC":670,"EL":13285}}
     data={"time_requested":when.isoformat(),"file":str(file),"record_delta_seconds":delta,
+      "Pivotal_reference_valid_time_utc":"2026-11-24T18:00:00Z",
       "points":{pts[k][0]:reports[k] for k in range(len(pts))},
       "Pivotal_capture_reference":reference}
     (out/"report.json").write_text(json.dumps(data,indent=2,ensure_ascii=False,allow_nan=False),encoding="utf-8")
-    lines=["# Auditoria da sondagem: Vale1Km × MetPy × Pivotal",""]
+    lines=["# Auditoria da sondagem: Vale1Km × MetPy × Pivotal", "",
+      "**A tabela Pivotal abaixo pertence à captura histórica ICON 06Z F012, válida em 2026-11-24 18Z.**", ""]
     for (name,_,_),rep in zip(pts,reports):
         lines += [f"## {name}: WRF grid {rep['grid']['lat']:.4f}, {rep['grid']['lon']:.4f} ({rep['grid']['distance_km']:.2f} km)",
          f"- Superfície: PSFC {rep['surface']['PSFC_hPa']:.1f} hPa, T2 {rep['surface']['T2_C']:.2f} °C, Td2 {rep['surface']['Td2_C']:.2f} °C.",
