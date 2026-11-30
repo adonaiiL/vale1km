@@ -10,6 +10,11 @@ on:
         options:
           - baixar
           - baixar_e_rodar
+      dominio:
+        description: "Compatibilidade com visualizadores antigos; o domínio configurado é vale1km"
+        required: false
+        default: "vale1km"
+        type: string
       init:
         description: "Inicialização do ICON, formato AAAA-MM-DDTHH (UTC)"
         required: true

@@ -88,5 +88,11 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("source_run_id: sourceRunId", self.js)
 
 
+    def test_legacy_domain_input_is_accepted_for_cached_viewers(self):
+        workflow = (ROOT / ".github" / "workflows" / "vale1km.yml").read_text(encoding="utf-8")
+        self.assertIn("      dominio:", workflow)
+        self.assertIn('        default: "vale1km"', workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
