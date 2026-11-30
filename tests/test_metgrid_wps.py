@@ -33,10 +33,9 @@ class TestEscritaPRESSUREWPS(unittest.TestCase):
         self.assertEqual(nomes, ["PRESSURE", "TT", "UU", "VV", "RH", "GHT"] * 3)
 
         chamadas_pressao = [chamada for chamada in chamadas if chamada.args[2] == "PRESSURE"]
-        self.assertEqual([c.args[6] for c in chamadas_pressao], [100000.0, 85000.0, 50000.0])
         self.assertEqual([c.args[5] for c in chamadas_pressao], [100000.0, 85000.0, 50000.0])
         for chamada, valor in zip(chamadas_pressao, (100000.0, 85000.0, 50000.0)):
-            campo = chamada.args[7]
+            campo = chamada.args[6]
             self.assertEqual(campo.shape, (2, 4))
             np.testing.assert_array_equal(campo, np.full((2, 4), valor, dtype=np.float32))
 
