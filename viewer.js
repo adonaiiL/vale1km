@@ -997,11 +997,18 @@
       } else { output.textContent = error.message; return false; }
     }
     const init = state.manifest?.init && mode === 'sondagem' ? state.manifest.init : `${date}T${hour}`;
-    const payload = { ref: 'main', inputs: {
+    // Mantém o payload alinhado ao workflow_dispatch de vale1km.yml.
+    // Campos antigos enviados por páginas em cache (ex.: "dominio") não devem
+    // chegar à API, que rejeita entradas não declaradas com HTTP 422.
+    const allowedInputs = new Set(['modo', 'init', 'janela_ini', 'janela_fim', 'passo_h', 'spinup_h']);
+    const inputs = {
       modo: mode, init,
       janela_ini: window.start, janela_fim: window.end, passo_h: String(window.step), spinup_h: '0',
-      ...extraInputs,
-    } };
+    };
+    for (const [key, value] of Object.entries(extraInputs || {})) {
+      if (allowedInputs.has(key) && value !== undefined && value !== null) inputs[key] = String(value);
+    }
+    const payload = { ref: 'main', inputs };
     output.textContent = 'Enviando a solicitação ao GitHub Actions…';
     try {
       const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/vale1km.yml/dispatches`, {
@@ -1017,7 +1024,11 @@
         return true;
       }
       const detail = await response.text();
-      output.textContent = `O GitHub respondeu HTTP ${response.status}. Confira o token (permissão actions) e se vale1km.yml está na branch main.\n${detail.slice(0, 700)}`;
+      if (response.status === 422 && /Unexpected inputs provided/i.test(detail)) {
+        output.textContent = 'O visualizador tentou enviar um campo que o workflow atual não aceita. Atualize a página para carregar a versão sincronizada e tente novamente.\n' + detail.slice(0, 500);
+      } else {
+        output.textContent = `O GitHub respondeu HTTP ${response.status}. Confira os campos enviados e, se necessário, as permissões do token.\n${detail.slice(0, 700)}`;
+      }
       return false;
     } catch (error) {
       output.textContent = `Não foi possível enviar a solicitação: ${error.message}.`;

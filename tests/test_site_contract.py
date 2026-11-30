@@ -71,6 +71,12 @@ class SiteContractTests(unittest.TestCase):
         self.assertNotRegex(self.js, r"(localStorage|sessionStorage)\.setItem\(['\"]token")
         self.assertIn("sessionStorage.removeItem('tk')", self.js)
 
+    def test_workflow_dispatch_filters_undeclared_inputs(self):
+        self.assertIn("const allowedInputs = new Set", self.js)
+        self.assertIn("allowedInputs.has(key)", self.js)
+        self.assertIn("inputs: { lat, lon, tempo, init:", self.js)
+        self.assertIn("source_run_id: sourceRunId", self.js)
+
     def test_soundings_offer_csv_download_for_single_and_all_points(self):
         self.assertIn('id="download-sounding-format"', self.html)
         self.assertIn('value="csv">CSV para importar', self.html)
