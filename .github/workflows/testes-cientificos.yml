@@ -23,10 +23,19 @@ on:
       - 'scripts/termo.py'
       - 'scripts/mapas.py'
       - 'scripts/plotar.py'
+      - 'scripts/sondagem.py'
+      - 'scripts/sondagem_ponto.py'
+      - 'scripts/validar_diagnosticos.py'
       - 'scripts/gerar_namelists.py'
+      - 'scripts/qa_wrf_artifact.py'
+      - 'scripts/diagnostico_sondagem.py'
+      - 'scripts/dominio.py'
       - 'viewer.js'
       - 'index.html'
       - 'tests/**'
+      - '.github/requirements/tests.txt'
+      - '.github/workflows/**'
+      - '.github/workflows/testes-cientificos.yml'
   workflow_dispatch:
 
 permissions:
@@ -48,9 +57,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/requirements/tests.txt
 
       - name: Instalar dependências dos diagnósticos
-        run: python -m pip install --upgrade numpy scipy matplotlib
+        run: python -m pip install --disable-pip-version-check --requirement .github/requirements/tests.txt
 
       - name: Verificar sintaxe dos scripts
         run: python -m compileall -q scripts tests

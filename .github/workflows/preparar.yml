@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: vale1km-wrf-build
+  cancel-in-progress: false
+
 jobs:
   preparar:
     runs-on: ubuntu-latest
@@ -23,14 +27,14 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: wrf_install
-          key: wrf-v1-${{ hashFiles('scripts/build_wrf.sh') }}
+          key: wrf-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
       - name: Restaurar árvore de compilação (se uma tentativa anterior falhou)
         if: steps.cache_wrf.outputs.cache-hit != 'true'
         id: cache_arvore
         uses: actions/cache/restore@v4
         with:
           path: wrf_build
-          key: wrf-arvore-v1
+          key: wrf-arvore-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Compilar WRF e WPS (só na primeira vez; 30 a 60 min)
         id: compilar
@@ -42,20 +46,20 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: wrf_build
-          key: wrf-arvore-v1
+          key: wrf-arvore-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
       - name: Guardar WRF compilado
         if: steps.cache_wrf.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: wrf_install
-          key: wrf-v1-${{ hashFiles('scripts/build_wrf.sh') }}
+          key: wrf-v2-${{ runner.os }}-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh') }}
 
       - name: Restaurar dados estáticos
         id: cache_geog
         uses: actions/cache/restore@v4
         with:
           path: geog_mini
-          key: geog-v1-${{ hashFiles('scripts/prep_geog.py') }}
+          key: geog-v2-${{ runner.os }}-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
       - name: Montar dados estáticos
         if: steps.cache_geog.outputs.cache-hit != 'true'
         run: python scripts/prep_geog.py geog_mini wrf_install/WPS/geogrid/GEOGRID.TBL
@@ -64,4 +68,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: geog_mini
-          key: geog-v1-${{ hashFiles('scripts/prep_geog.py') }}
+          key: geog-v2-${{ runner.os }}-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
