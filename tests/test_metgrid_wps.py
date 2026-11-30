@@ -60,7 +60,8 @@ class TestValidacaoMetgrid(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "escreveu PRESSURE"):
             obter_num_metgrid_levels(
                 {"Time": 1, "z-dimension0018": 18, "south_north": 12, "west_east": 15},
-                {"TT": ("Time", "z-dimension0018", "south_north", "west_east")},
+                {"PRES": ("Time", "z-dimension0018", "south_north", "west_east"),
+                 "TT": ("Time", "z-dimension0018", "south_north", "west_east")},
             )
 
     def test_rejeita_PRES_desvinculado_da_dimensao_vertical(self):
