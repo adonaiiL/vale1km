@@ -95,6 +95,8 @@ echo "$(date -u +%T) WRF compilado"
 
 echo "$(date -u +%T) configurando WPS"
 cd ../WPS
+# WPS PR #291: evita met_em vazio com GCC >= 14.2 (is_subgrid_var não inicializado).
+python3 "$RAIZ/scripts/patch_wps.py" .
 chmod +x configure compile clean 2>/dev/null || true
 if [ ! -f configure.wps ]; then
   printf '0\n0\n' | timeout 15 ./configure > configure_menu.log 2>&1 || true

@@ -16,6 +16,8 @@ on:
       - 'scripts/icon2wps.py'
       - 'scripts/rodar_wrf.sh'
       - 'scripts/metgrid_niveis.py'
+      - 'scripts/build_wrf.sh'
+      - 'scripts/patch_wps.py'
       - 'viewer.js'
       - 'index.html'
       - 'tests/**'
@@ -35,6 +37,8 @@ on:
       - 'scripts/icon2wps.py'
       - 'scripts/rodar_wrf.sh'
       - 'scripts/metgrid_niveis.py'
+      - 'scripts/build_wrf.sh'
+      - 'scripts/patch_wps.py'
       - 'scripts/diagnostico_sondagem.py'
       - 'scripts/dominio.py'
       - 'viewer.js'
@@ -73,8 +77,10 @@ jobs:
       - name: Verificar sintaxe dos scripts Python
         run: python -m compileall -q scripts tests
 
-      - name: Verificar sintaxe do runner WPS/WRF
-        run: bash -n scripts/rodar_wrf.sh
+      - name: Verificar sintaxe dos scripts Bash
+        run: |
+          bash -n scripts/rodar_wrf.sh
+          bash -n scripts/build_wrf.sh
 
       - name: Executar testes de regressão
         run: python -m unittest discover -s tests -v

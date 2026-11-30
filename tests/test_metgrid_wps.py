@@ -9,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import icon2wps
+import patch_wps
 from metgrid_niveis import obter_num_metgrid_levels
 
 
@@ -77,6 +78,65 @@ class TestValidacaoMetgrid(unittest.TestCase):
                 {"Time": 1, "num_metgrid_levels": 1},
                 {"PRES": ("Time", "num_metgrid_levels")},
             )
+
+
+class TestPatchWPS291(unittest.TestCase):
+    def _make_tree(self, root: Path) -> Path:
+        geogrid = root / "geogrid" / "src"
+        metgrid = root / "metgrid" / "src"
+        geogrid.mkdir(parents=True)
+        metgrid.mkdir(parents=True)
+        source = (
+            "subroutine init_output_fields()\n"
+            "      logical :: is_subgrid_var, sub_status\n"
+            "      ifieldstatus = 0\n"
+            "      nfields = 0\n"
+            "      optstatus = 0\n"
+            "      do while (ifieldstatus == 0)\n"
+            "      end do\n"
+            "end subroutine init_output_fields\n"
+        )
+        (geogrid / "output_module.F").write_text(source, encoding="utf-8")
+        (metgrid / "output_module.F").symlink_to("../../geogrid/src/output_module.F")
+        return root
+
+    def test_applies_upstream_fix_through_metgrid_symlink(self):
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            root = self._make_tree(Path(tmp))
+            changed = patch_wps.patch_wps_tree(root)
+            self.assertEqual(len(changed), 1)
+            geogrid_file = root / "geogrid/src/output_module.F"
+            metgrid_file = root / "metgrid/src/output_module.F"
+            self.assertEqual(geogrid_file.resolve(), metgrid_file.resolve())
+            content = metgrid_file.read_text(encoding="utf-8")
+            self.assertIn("      optstatus = 0\n      is_subgrid_var = .false.\n      do while", content)
+
+    def test_patch_is_idempotent(self):
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            root = self._make_tree(Path(tmp))
+            self.assertEqual(len(patch_wps.patch_wps_tree(root)), 1)
+            self.assertEqual(patch_wps.patch_wps_tree(root), [])
+            content = (root / "geogrid/src/output_module.F").read_text(encoding="utf-8")
+            self.assertEqual(content.count("is_subgrid_var = .false."), 1)
+
+    def test_rejects_unexpected_upstream_source_layout(self):
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "geogrid/src").mkdir(parents=True)
+            (root / "metgrid/src").mkdir(parents=True)
+            source = (
+                "subroutine init_output_fields()\n"
+                "      logical :: is_subgrid_var, sub_status\n"
+                "      ifieldstatus = 0\n"
+                "      optstatus = 0\n"
+                "      do while (different_condition)\n"
+                "      end do\n"
+                "end subroutine init_output_fields\n"
+            )
+            (root / "geogrid/src/output_module.F").write_text(source, encoding="utf-8")
+            (root / "metgrid/src/output_module.F").symlink_to("../../geogrid/src/output_module.F")
+            with self.assertRaisesRegex(ValueError, "exatamente um bloco"):
+                patch_wps.patch_wps_tree(root)
 
 
 if __name__ == "__main__":
