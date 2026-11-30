@@ -16,7 +16,8 @@ on:
       - 'viewer.js'
       - 'index.html'
       - 'tests/**'
-      - '.github/workflows/testes-cientificos.yml'
+      - '.github/requirements/tests.txt'
+      - '.github/workflows/**'
   pull_request:
     paths:
       - 'scripts/leitura.py'
@@ -73,4 +74,5 @@ jobs:
         run: node --check viewer.js
 
       - name: Verificar sintaxe YAML de todos os workflows
-        run: ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].sort.each { |f| YAML.parse_file(f); puts "YAML OK: #{f}" }'
+        run: |
+          ruby -e 'require "yaml"; Dir[".github/workflows/*.yml"].sort.each { |f| YAML.parse_file(f); puts "YAML OK: #{f}" }'
