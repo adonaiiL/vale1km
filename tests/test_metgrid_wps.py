@@ -138,6 +138,33 @@ class TestPatchWPS291(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exatamente um bloco"):
                 patch_wps.patch_wps_tree(root)
 
+    def test_inicializa_os_dois_lacos_do_wps_46(self):
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "geogrid/src").mkdir(parents=True)
+            (root / "metgrid/src").mkdir(parents=True)
+            source = (
+                "subroutine init_output_fields()\n"
+                "      logical :: is_subgrid_var, sub_status\n"
+                "      ifieldstatus = 0\n"
+                "      nfields = 0\n"
+                "      optstatus = 0\n"
+                "      do while (ifieldstatus == 0)\n"
+                "      end do\n"
+                "      optstatus = 0\n"
+                "      do while (ifieldstatus == 0)  !{\n"
+                "      end do\n"
+                "end subroutine init_output_fields\n"
+            )
+            (root / "geogrid/src/output_module.F").write_text(source, encoding="utf-8")
+            (root / "metgrid/src/output_module.F").symlink_to("../../geogrid/src/output_module.F")
+            changed = patch_wps.patch_wps_tree(root)
+            self.assertEqual(len(changed), 1)
+            content = (root / "geogrid/src/output_module.F").read_text(encoding="utf-8")
+            self.assertEqual(content.count("is_subgrid_var = .false."), 2)
+            self.assertLess(content.index("is_subgrid_var = .false."), content.index("do while"))
+            self.assertEqual(patch_wps.patch_wps_tree(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -54,16 +54,19 @@ def patch_wps_tree(wps_root: str | Path) -> list[Path]:
             r"([ \t]*do while[ \t]*\([ \t]*ifieldstatus[ \t]*==[ \t]*0[ \t]*\))"
         )
         matches = list(pattern.finditer(section))
-        if len(matches) != 1:
+        if not matches:
             raise ValueError(
                 f"{path}: esperado exatamente um bloco optstatus/do while "
                 f"em init_output_fields; encontrados {len(matches)}"
             )
 
-        match = matches[0]
-        indent = re.match(r"[ \t]*", match.group(1)).group(0)
-        replacement = match.group(1) + indent + "is_subgrid_var = .false.\n" + match.group(2)
-        patched_section = section[:match.start()] + replacement + section[match.end():]
+        # O WPS 4.6 conta os campos num laço e preenche noutro. Os dois leem
+        # is_subgrid_var, então a inicialização precisa existir antes de cada um.
+        patched_section = section
+        for match in reversed(matches):
+            indent = re.match(r"[ \t]*", match.group(1)).group(0)
+            replacement = match.group(1) + indent + "is_subgrid_var = .false.\n" + match.group(2)
+            patched_section = patched_section[:match.start()] + replacement + patched_section[match.end():]
         patched_source = source[:start.start()] + patched_section + source[end_pos:]
         path.write_text(patched_source, encoding="utf-8")
         changed.append(path)
