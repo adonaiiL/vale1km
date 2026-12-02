@@ -81,6 +81,32 @@ class TestPontoOrvalhoSkewT(unittest.TestCase):
         self.assertGreater(td[0], 293.0)
 
 
+class TestDeteccaoInversaoElevada(unittest.TestCase):
+    def test_identifica_camadas_de_aquecimento_elevadas(self):
+        z = np.array([0., 100., 200., 300., 500., 700., 900., 1100., 1300., 1500., 1800., 2200.])
+        temp_c = np.array([24., 23., 22., 21., 19., 17., 15., 16., 17., 15., 12., 8.])
+        cap = sondagem.detectar_inversao_elevada(temp_c + 273.15, z)
+        self.assertIsNotNone(cap)
+        self.assertAlmostEqual(cap["base_m"], 900.0)
+        self.assertAlmostEqual(cap["topo_m"], 1300.0)
+        self.assertAlmostEqual(cap["delta_t_C"], 2.0)
+
+    def test_inversao_apenas_superficial_nao_e_classificada_como_cap(self):
+        z = np.array([0., 100., 200., 300., 500., 700., 900., 1200.])
+        temp_c = np.array([20., 22., 23., 21., 18., 15., 12., 8.])
+        self.assertIsNone(sondagem.detectar_inversao_elevada(temp_c + 273.15, z))
+
+    def test_perfil_com_resfriamento_continuo_nao_tem_cap(self):
+        z = np.array([0., 150., 300., 500., 800., 1100., 1500., 2000.])
+        temp_c = np.array([25., 23., 21., 18., 15., 12., 8., 3.])
+        self.assertIsNone(sondagem.detectar_inversao_elevada(temp_c + 273.15, z))
+
+    def test_aquecimento_muito_fraco_nao_e_classificado_como_cap(self):
+        z = np.array([0., 300., 500., 700., 900., 1100., 1300., 1600.])
+        temp_c = np.array([25., 22., 19., 16., 13., 13.1, 13.2, 10.])
+        self.assertIsNone(sondagem.detectar_inversao_elevada(temp_c + 273.15, z))
+
+
 class TestRotuloLCL(unittest.TestCase):
     def test_lcl_no_primeiro_nivel_e_reportado_com_limite(self):
         self.assertEqual(sondagem.rotulo_lcl(26.0, 26.0), "≤26m")
