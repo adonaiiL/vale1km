@@ -102,5 +102,14 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("if: steps.deploy.outcome == 'failure'", workflow)
 
 
+    def test_ui_only_publication_reuses_pages_results_without_searching_wrf_artifacts(self):
+        workflow = (ROOT / ".github" / "workflows" / "deploy-site.yml").read_text(encoding="utf-8")
+        start = workflow.index('echo "Nenhum TAR WRF selecionado; avaliando a reutilização')
+        end = workflow.index('if [[ -n "$OLD_ID" ]]; then', start)
+        fallback = workflow[start:end]
+        self.assertIn('if [[ "$UI_ONLY" != 1 ]]; then', fallback)
+        self.assertIn("PAGES_BASE_URL", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()

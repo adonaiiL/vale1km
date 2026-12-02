@@ -177,12 +177,17 @@ jobs:
               --passo "$PASSO" --saida site/resultados --estado estado_cache
             test -s site/resultados/manifest.json
           else
-            echo "Nenhum TAR WRF disponível; tentando reutilizar o artefato antigo de resultados."
-            # Compatibilidade com execuções anteriores que ainda geraram resultados-*.
-            RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/vale1km.yml/runs?per_page=100" --jq '[.workflow_runs[] | select(.head_branch == "main")] | sort_by(.created_at) | reverse | .[0].id // empty')"
+            echo "Nenhum TAR WRF selecionado; avaliando a reutilização dos resultados publicados."
+            RUN_ID=""
             OLD_ID=""
-            if [[ -n "$RUN_ID" ]]; then
-              OLD_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired == false and (.name | startswith("resultados-")))] | sort_by(.created_at) | if length > 0 then .[-1].id else empty end' || true)"
+            # Em uma publicação apenas da interface ou do histórico, não procura
+            # artefatos WRF antigos: reutiliza diretamente os produtos já publicados.
+            if [[ "$UI_ONLY" != 1 ]]; then
+              # Compatibilidade com execuções anteriores que ainda geraram resultados-*.
+              RUN_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/vale1km.yml/runs?per_page=100" --jq '[.workflow_runs[] | select(.head_branch == "main")] | sort_by(.created_at) | reverse | .[0].id // empty')"
+              if [[ -n "$RUN_ID" ]]; then
+                OLD_ID="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired == false and (.name | startswith("resultados-")))] | sort_by(.created_at) | if length > 0 then .[-1].id else empty end' || true)"
+              fi
             fi
             if [[ -n "$OLD_ID" ]]; then
               curl -fLsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
