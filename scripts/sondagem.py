@@ -29,11 +29,75 @@ def _vento_agl(col, h):
     return np.interp(h, z, u), np.interp(h, z, v)
 
 
+def detectar_inversao_elevada(T, zagl):
+    """Detecta uma camada de aquecimento com a altura, elevada acima da camada superficial.
+
+    T deve estar em kelvin e zagl em metros AGL. Para evitar confundir a inversão
+    noturna junto ao solo com uma tampa convectiva, a busca fica entre 300 e
+    4000 m AGL (topo máximo de 6000 m). Exige aquecimento >= 0,5 °C,
+    espessura >= 150 m e gradiente médio >= 0,5 °C/km.
+    """
+    temp = np.asarray(T, dtype=float) - 273.15
+    z = np.asarray(zagl, dtype=float)
+    if temp.ndim != 1 or z.ndim != 1 or temp.shape != z.shape:
+        raise ValueError("Temperatura e altura da sondagem precisam ser vetores compatíveis.")
+
+    valid = np.isfinite(temp) & np.isfinite(z)
+    temp, z = temp[valid], z[valid]
+    if z.size < 2:
+        return None
+    order = np.argsort(z, kind="stable")
+    temp, z = temp[order], z[order]
+    unique = np.concatenate(([True], np.diff(z) > 1e-6))
+    temp, z = temp[unique], z[unique]
+    if z.size < 2 or z[-1] <= 300.0 or z[0] >= 6000.0:
+        return None
+
+    # Interpola os limites da camada de busca para não perder uma inversão
+    # apenas porque o primeiro nível do modelo está acima de 300 m.
+    z0, z1 = max(300.0, float(z[0])), min(6000.0, float(z[-1]))
+    if z1 <= z0:
+        return None
+    interior = z[(z > z0) & (z < z1)]
+    zg = np.concatenate(([z0], interior, [z1]))
+    tg = np.interp(zg, z, temp)
+    dz = np.diff(zg)
+    dt = np.diff(tg)
+    grad = np.divide(dt * 1000.0, dz, out=np.full_like(dt, -np.inf), where=dz > 0)
+    segmentos = (dt > 0.0) & (grad >= 0.5)
+
+    candidatos = []
+    i = 0
+    while i < segmentos.size:
+        if not segmentos[i]:
+            i += 1
+            continue
+        inicio = i
+        while i + 1 < segmentos.size and segmentos[i + 1]:
+            i += 1
+        fim = i + 1
+        base, topo = float(zg[inicio]), float(zg[fim])
+        espessura = topo - base
+        delta_t = float(tg[fim] - tg[inicio])
+        gradiente_medio = delta_t * 1000.0 / espessura if espessura > 0 else 0.0
+        if (300.0 <= base <= 4000.0 and topo <= 6000.0
+                and espessura >= 150.0 and delta_t >= 0.5
+                and gradiente_medio >= 0.5):
+            candidatos.append({
+                "base_m": base, "topo_m": topo, "espessura_m": espessura,
+                "delta_t_C": delta_t, "gradiente_C_km": gradiente_medio,
+            })
+        i += 1
+
+    return max(candidatos, key=lambda item: item["delta_t_C"]) if candidatos else None
+
+
 def calcular(col):
     """Todos os índices e perfis usados na figura. Vento em m/s; alturas em m AGL."""
     p, T, r, z = col["p"], col["T"], col["r"], col["zagl"]
     pe, Te, re, ze = p[:, None], T[:, None], r[:, None], z[:, None]
     c = {}
+    c["cap"] = detectar_inversao_elevada(T, z)
     par = {}
     for tipo in ("SB", "ML", "MU"):
         if tipo == "MU":
@@ -569,6 +633,39 @@ def figura(col, c, inset):
     ub = np.interp(-np.log(pl * 100.0), -np.log(p), col["u"]) * KT
     vb = np.interp(-np.log(pl * 100.0), -np.log(p), col["v"]) * KT
     ab.barbs(np.full(pl.size, 0.35), pl, ub, vb, length=8.5, linewidth=1.3, rounding=True, clip_on=False)
+
+    # ---------------- indicador compacto de inversão elevada / tampa convectiva
+    cap = c.get("cap")
+    cap_cor = "#d32f2f" if cap is not None else "#1b7f3b"
+    cap_status = "SIM" if cap is not None else "NÃO"
+    ac = fig.add_axes(fx(1232, 430, 1375, 700), zorder=15)
+    ac.set_xlim(0, 1); ac.set_ylim(0, 1); ac.axis("off")
+    ac.add_patch(Rectangle((0.015, 0.015), 0.97, 0.97, transform=ac.transAxes,
+                           fc="#f8fafc", ec="#aab4c0", lw=1.1, zorder=0))
+    ac.text(0.5, 0.89, "INVERSÃO", ha="center", va="center",
+            fontsize=8.0, fontweight="bold", color="#263238")
+    ac.text(0.5, 0.79, "ELEVADA / CAP", ha="center", va="center",
+            fontsize=7.1, fontweight="bold", color="#455a64")
+    ac.add_patch(Rectangle((0.22, 0.60), 0.56, 0.14, transform=ac.transAxes,
+                           fc=cap_cor, ec="none", zorder=1))
+    ac.text(0.5, 0.67, cap_status, ha="center", va="center",
+            fontsize=10.5, fontweight="bold", color="white", zorder=2)
+    if cap is not None:
+        ac.text(0.5, 0.47, f"Base: {cap['base_m'] / 1000.0:.1f} km",
+                ha="center", va="center", fontsize=7.2, color="#263238")
+        ac.text(0.5, 0.36, f"Topo: {cap['topo_m'] / 1000.0:.1f} km",
+                ha="center", va="center", fontsize=7.2, color="#263238")
+        ac.text(0.5, 0.25, f"ΔT: +{cap['delta_t_C']:.1f} °C",
+                ha="center", va="center", fontsize=7.2, color="#263238")
+    else:
+        ac.text(0.5, 0.42, "Sem camada elevada", ha="center", va="center",
+                fontsize=7.0, color="#455a64")
+        ac.text(0.5, 0.32, "no critério adotado", ha="center", va="center",
+                fontsize=6.7, color="#455a64")
+    ac.text(0.5, 0.14, f"CIN ML: {_fmt(c['ML']['cin'], '{:.0f}', ' J/kg')}",
+            ha="center", va="center", fontsize=7.0, color="#263238", fontweight="bold")
+    ac.text(0.5, 0.065, "CIN é complementar", ha="center", va="center",
+            fontsize=6.1, color="#607d8b")
 
     # ---------------- mini-mapa de refletividade máxima
     fig.patches.append(Rectangle((785 / W, 1 - 650 / H), 325 / W, 266 / H, transform=fig.transFigure, fc="white", ec="#999999", lw=1.2, zorder=20))
