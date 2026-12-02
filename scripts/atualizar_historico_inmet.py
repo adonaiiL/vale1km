@@ -31,7 +31,7 @@ REGION_BOUNDS = {
     "south": -28.20,
     "north": -26.10,
     "west": -50.60,
-    "east": -48.20,
+    "east": -48.60,
 }
 
 VARIABLES: list[dict[str, Any]] = [
