@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "source": "INMET",
+  "source_url": "https://portal.inmet.gov.br/dadoshistoricos",
+  "timezone": "UTC",
+  "status": "pending",
+  "generated_at_utc": null,
+  "station_count": 0,
+  "years_included": [],
+  "region": {
+    "name": "Janela regional do Vale do Itajaí e entorno",
+    "bounds": {
+      "south": -28.2,
+      "north": -26.1,
+      "west": -50.6,
+      "east": -48.2
+    },
+    "is_official_watershed_boundary": false
+  },
+  "stations": []
+}

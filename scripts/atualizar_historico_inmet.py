@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""Baixa e compacta séries horárias automáticas do INMET para a região do Vale do Itajaí.
+
+O download ocorre somente quando este script é executado pelo GitHub Actions.
+Os ZIPs brutos ficam no runner; apenas séries regionais normalizadas são versionadas.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import gzip
+import io
+import json
+import math
+import re
+import sys
+import unicodedata
+import zipfile
+from collections import defaultdict
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+SOURCE_URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{year}.zip"
+MIN_YEAR = 2000
+MAX_YEAR = datetime.now(timezone.utc).year
+
+# Janela regional ampla para a bacia do Itajaí e áreas imediatamente próximas.
+# É um filtro retangular de coleta, não uma delimitação hidrográfica oficial.
+REGION_BOUNDS = {
+    "south": -28.20,
+    "north": -26.10,
+    "west": -50.60,
+    "east": -48.20,
+}
+
+VARIABLES: list[dict[str, Any]] = [
+    {"id": "precipitation_mm", "label": "Precipitação", "unit": "mm", "match": ["PRECIPITACAO TOTAL HORARIO"]},
+    {"id": "station_pressure_hpa", "label": "Pressão atmosférica na estação", "unit": "hPa", "match": ["PRESSAO ATMOSFERICA AO NIVEL DA ESTACAO HORARIA"]},
+    {"id": "pressure_max_hpa", "label": "Pressão máxima na hora anterior", "unit": "hPa", "match": ["PRESSAO ATMOSFERICA MAX NA HORA ANT"]},
+    {"id": "pressure_min_hpa", "label": "Pressão mínima na hora anterior", "unit": "hPa", "match": ["PRESSAO ATMOSFERICA MIN NA HORA ANT"]},
+    {"id": "global_radiation_kj_m2", "label": "Radiação global", "unit": "kJ/m²", "match": ["RADIACAO GLOBAL"]},
+    {"id": "air_temperature_c", "label": "Temperatura do ar", "unit": "°C", "match": ["TEMPERATURA DO AR BULBO SECO HORARIA"]},
+    {"id": "air_temperature_max_c", "label": "Temperatura máxima na hora anterior", "unit": "°C", "match": ["TEMPERATURA MAXIMA NA HORA ANT"]},
+    {"id": "air_temperature_min_c", "label": "Temperatura mínima na hora anterior", "unit": "°C", "match": ["TEMPERATURA MINIMA NA HORA ANT"]},
+    {"id": "dew_point_c", "label": "Temperatura do ponto de orvalho", "unit": "°C", "match": ["TEMPERATURA DO PONTO DE ORVALHO"]},
+    {"id": "relative_humidity_pct", "label": "Umidade relativa", "unit": "%", "match": ["UMIDADE RELATIVA DO AR HORARIA"]},
+    {"id": "relative_humidity_max_pct", "label": "Umidade relativa máxima", "unit": "%", "match": ["UMIDADE REL MAX NA HORA ANT"]},
+    {"id": "relative_humidity_min_pct", "label": "Umidade relativa mínima", "unit": "%", "match": ["UMIDADE REL MIN NA HORA ANT"]},
+    {"id": "wind_direction_deg", "label": "Direção do vento", "unit": "°", "match": ["VENTO DIRECAO HORARIA"]},
+    {"id": "wind_gust_ms", "label": "Rajada máxima do vento", "unit": "m/s", "match": ["VENTO RAJADA MAXIMA"]},
+    {"id": "wind_speed_ms", "label": "Velocidade do vento", "unit": "m/s", "match": ["VENTO VELOCIDADE HORARIA"]},
+]
+VARIABLE_BY_ID = {item["id"]: item for item in VARIABLES}
+
+
+def normalize(value: str) -> str:
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    return "".join(char for char in text if not unicodedata.combining(char)).upper().strip()
+
+
+def parse_number(value: str | None) -> float | None:
+    raw = str(value or "").strip().replace("\u00a0", "").replace(" ", "")
+    if not raw or raw in {"-9999", "-9999.0", "-9999,0", "-"}:
+        return None
+    if "," in raw and "." in raw:
+        raw = raw.replace(".", "").replace(",", ".")
+    elif "," in raw:
+        raw = raw.replace(",", ".")
+    try:
+        result = float(raw)
+    except ValueError:
+        return None
+    return result if math.isfinite(result) else None
+
+
+def parse_date(value: str) -> date | None:
+    raw = str(value or "").strip()
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def parse_hour(value: str) -> tuple[int, int] | None:
+    raw = re.sub(r"\s*UTC\s*$", "", str(value or "").strip(), flags=re.I)
+    match = re.match(r"^(\d{1,2}):(\d{2})$", raw)
+    if match:
+        hour, minute = int(match.group(1)), int(match.group(2))
+    else:
+        match = re.match(r"^(\d{3,4})$", raw)
+        if not match:
+            return None
+        digits = match.group(1).zfill(4)
+        hour, minute = int(digits[:2]), int(digits[2:])
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return None
+    return hour, minute
+
+
+def inside_region(lat: float, lon: float) -> bool:
+    return (
+        REGION_BOUNDS["south"] <= lat <= REGION_BOUNDS["north"]
+        and REGION_BOUNDS["west"] <= lon <= REGION_BOUNDS["east"]
+    )
+
+
+def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, Any] | None:
+    """Interpreta layouts históricos do INMET (até 2018 e a partir de 2019)."""
+    lines = content.replace("\ufeff", "").splitlines()
+    metadata: dict[str, str] = {}
+    header_index = -1
+    headers: list[str] = []
+    delimiter = ";"
+
+    for index, line in enumerate(lines[:50]):
+        if ":" in line and index < 30:
+            key, value = line.split(":", 1)
+            metadata[normalize(key)] = value.strip()
+        candidate_delimiter = ";" if ";" in line else ("," if "," in line else ";")
+        try:
+            cells = next(csv.reader([line], delimiter=candidate_delimiter))
+        except (csv.Error, StopIteration):
+            continue
+        if len(cells) >= 3 and normalize(cells[0]).startswith("DATA") and normalize(cells[1]).startswith("HORA"):
+            header_index = index
+            headers = [cell.strip().strip('"') for cell in cells]
+            delimiter = candidate_delimiter
+            break
+
+    if header_index < 0:
+        return None
+
+    uf = metadata.get("UF", "").strip().upper()
+    if uf != "SC":
+        return None
+
+    lat = parse_number(metadata.get("LATITUDE"))
+    lon = parse_number(metadata.get("LONGITUDE"))
+    if lat is None or lon is None or not inside_region(lat, lon):
+        return None
+
+    code = (
+        metadata.get("CODIGO (WMO)")
+        or metadata.get("CODIGO")
+        or metadata.get("ID ESTACAO")
+        or ""
+    ).strip().upper()
+    if not code:
+        match = re.search(r"_(A\d{3})_", filename.upper())
+        if match:
+            code = match.group(1)
+    if not code:
+        return None
+
+    name = metadata.get("ESTACAO", "").strip() or filename.rsplit(".", 1)[0]
+    altitude = parse_number(metadata.get("ALTITUDE"))
+    # Remove punctuation for robust matching across INMET header variants.
+    normalized_headers = [re.sub(r"[^A-Z0-9]+", "", normalize(item)) for item in headers]
+    recognized: dict[str, int] = {}
+    for column_index, header in enumerate(normalized_headers):
+        for variable in VARIABLES:
+            aliases = (re.sub(r"[^A-Z0-9]+", "", alias) for alias in variable["match"])
+            if any(alias in header for alias in aliases):
+                recognized[variable["id"]] = column_index
+                break
+
+    date_index = next((i for i, name_ in enumerate(normalized_headers) if name_.startswith("DATA")), None)
+    hour_index = next((i for i, name_ in enumerate(normalized_headers) if name_.startswith("HORA")), None)
+    if date_index is None or hour_index is None or not recognized:
+        return None
+
+    records: dict[int, dict[str, float]] = {}
+    data_text = "\n".join(lines[header_index + 1 :])
+    reader = csv.reader(io.StringIO(data_text), delimiter=delimiter)
+    for cells in reader:
+        if len(cells) <= max(date_index, hour_index):
+            continue
+        observed_day = parse_date(cells[date_index])
+        clock = parse_hour(cells[hour_index])
+        if observed_day is None or clock is None:
+            continue
+        try:
+            stamp = int(datetime(
+                observed_day.year, observed_day.month, observed_day.day,
+                clock[0], clock[1], tzinfo=timezone.utc
+            ).timestamp())
+        except ValueError:
+            continue
+        values: dict[str, float] = {}
+        for variable_id, column_index in recognized.items():
+            if column_index < len(cells):
+                value = parse_number(cells[column_index])
+                if value is not None:
+                    values[variable_id] = value
+        if values:
+            records.setdefault(stamp, {}).update(values)
+
+    if not records:
+        return None
+    return {
+        "id": code,
+        "name": name,
+        "uf": uf,
+        "lat": lat,
+        "lon": lon,
+        "altitude_m": altitude,
+        "variables": sorted({key for row in records.values() for key in row}),
+        "records": records,
+    }
+
+
+def merge_station(target: dict[str, Any], parsed: dict[str, Any]) -> None:
+    if parsed["id"] not in target:
+        target[parsed["id"]] = {
+            key: parsed[key] for key in ("id", "name", "uf", "lat", "lon", "altitude_m")
+        }
+        target[parsed["id"]]["records"] = {}
+    station = target[parsed["id"]]
+    # Preserva a metadata mais recente encontrada dentro do ZIP.
+    for key in ("name", "lat", "lon", "altitude_m"):
+        if parsed.get(key) is not None:
+            station[key] = parsed[key]
+    for stamp, values in parsed["records"].items():
+        station["records"].setdefault(stamp, {}).update(values)
+
+
+def download_archive(year: int, destination: Path) -> Path:
+    try:
+        import requests
+    except ImportError as exc:
+        raise RuntimeError("A dependência requests não está instalada.") from exc
+
+    url = SOURCE_URL.format(year=year)
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; Vale1Km-Historical-Collector/1.0)",
+        "Accept": "application/zip,application/octet-stream,*/*",
+    }
+    print(f"Baixando arquivo anual do INMET: {year} — {url}", flush=True)
+    response = requests.get(url, headers=headers, stream=True, timeout=(30, 240))
+    response.raise_for_status()
+    with destination.open("wb") as handle:
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            if chunk:
+                handle.write(chunk)
+    if not zipfile.is_zipfile(destination):
+        destination.unlink(missing_ok=True)
+        raise RuntimeError(f"O arquivo publicado pelo INMET para {year} não é um ZIP válido.")
+    size_mb = destination.stat().st_size / (1024 * 1024)
+    print(f"Arquivo {year} recebido: {size_mb:.1f} MiB", flush=True)
+    return destination
+
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {
+            "schema_version": 1,
+            "source": "INMET",
+            "source_url": "https://portal.inmet.gov.br/dadoshistoricos",
+            "timezone": "UTC",
+            "region": {
+                "name": "Janela regional do Vale do Itajaí e entorno",
+                "bounds": REGION_BOUNDS,
+                "is_official_watershed_boundary": False,
+            },
+            "stations": [],
+        }
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document.get("schema_version") != 1 or not isinstance(document.get("stations"), list):
+            raise ValueError("schema incompatível")
+        return document
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError(f"Manifesto anterior inválido; interrompendo para não sobrescrever a base: {exc}") from exc
+
+
+def process_year(year: int, archive: Path, output: Path) -> dict[str, dict[str, Any]]:
+    grouped: dict[str, dict[str, Any]] = {}
+    with zipfile.ZipFile(archive) as zipped:
+        csv_files = [item for item in zipped.infolist() if not item.is_dir() and item.filename.lower().endswith(".csv")]
+        if not csv_files:
+            raise RuntimeError(f"O ZIP de {year} não contém CSVs.")
+        for number, item in enumerate(csv_files, start=1):
+            try:
+                raw = zipped.read(item)
+                try:
+                    content = raw.decode("utf-8-sig")
+                except UnicodeDecodeError:
+                    content = raw.decode("cp1252", errors="replace")
+                parsed = parse_station_csv(content, Path(item.filename).name)
+                if parsed:
+                    merge_station(grouped, parsed)
+            except (UnicodeDecodeError, csv.Error, OSError) as exc:
+                print(f"Aviso: arquivo ignorado ({item.filename}): {exc}", file=sys.stderr)
+            if number % 100 == 0:
+                print(f"{year}: {number}/{len(csv_files)} arquivos analisados", flush=True)
+
+    year_entries: dict[str, dict[str, Any]] = {}
+    for station_id, station in sorted(grouped.items()):
+        stamps = sorted(station["records"])
+        variable_ids = [
+            item["id"] for item in VARIABLES
+            if any(item["id"] in station["records"][stamp] for stamp in stamps)
+        ]
+        if not variable_ids:
+            continue
+        records = [
+            [stamp, *[station["records"][stamp].get(variable_id) for variable_id in variable_ids]]
+            for stamp in stamps
+        ]
+        days = sorted({datetime.fromtimestamp(stamp, timezone.utc).date().isoformat() for stamp in stamps})
+        station_dir = output / str(year)
+        station_dir.mkdir(parents=True, exist_ok=True)
+        safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", station_id)
+        relative_file = f"{year}/{safe_id}.json.gz"
+        payload = {
+            "schema_version": 1,
+            "source": "INMET",
+            "station_id": station_id,
+            "year": year,
+            "timezone": "UTC",
+            "variables": [
+                {key: item[key] for key in ("id", "label", "unit")}
+                for item in VARIABLES if item["id"] in variable_ids
+            ],
+            "records": records,
+        }
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        compressed = gzip.compress(encoded, compresslevel=9, mtime=0)
+        target_file = output / relative_file
+        target_file.write_bytes(compressed)
+        year_entries[station_id] = {
+            "file": relative_file,
+            "name": station["name"],
+            "uf": station["uf"],
+            "lat": station["lat"],
+            "lon": station["lon"],
+            "altitude_m": station["altitude_m"],
+            "first_utc": datetime.fromtimestamp(stamps[0], timezone.utc).isoformat().replace("+00:00", "Z"),
+            "last_utc": datetime.fromtimestamp(stamps[-1], timezone.utc).isoformat().replace("+00:00", "Z"),
+            "days": days,
+            "record_count": len(records),
+            "variables": variable_ids,
+        }
+        print(f"{year} · {station_id} {station['name']}: {len(records):,} observações", flush=True)
+    if not year_entries:
+        print(f"Aviso: nenhum CSV de SC dentro da janela regional teve observações válidas em {year}.")
+    return year_entries
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--start-year", type=int, required=True)
+    parser.add_argument("--end-year", required=True, help="Ano final ou 'current'.")
+    parser.add_argument("--output", type=Path, default=Path("data/historico/inmet"))
+    args = parser.parse_args()
+
+    end_year = MAX_YEAR if str(args.end_year).lower() in {"current", "atual"} else int(args.end_year)
+    if args.start_year < MIN_YEAR or end_year > MAX_YEAR or args.start_year > end_year:
+        parser.error(f"Intervalo inválido. Use {MIN_YEAR} a {MAX_YEAR}, com início <= fim.")
+
+    output = args.output
+    output.mkdir(parents=True, exist_ok=True)
+    manifest_path = output / "manifest.json"
+    manifest = load_manifest(manifest_path)
+    indexed = {item["id"]: item for item in manifest["stations"] if isinstance(item, dict) and item.get("id")}
+
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="vale1km-inmet-") as temp:
+        temp_dir = Path(temp)
+        for year in range(args.start_year, end_year + 1):
+            archive = download_archive(year, temp_dir / f"{year}.zip")
+            year_data = process_year(year, archive, output)
+            for station_id, year_entry in year_data.items():
+                item = indexed.setdefault(station_id, {
+                    "id": station_id,
+                    "name": year_entry["name"],
+                    "uf": year_entry["uf"],
+                    "years": {},
+                })
+                item["name"] = year_entry["name"]
+                item["uf"] = year_entry["uf"]
+                item.setdefault("years", {})[str(year)] = year_entry
+
+    manifest["stations"] = sorted(indexed.values(), key=lambda item: (item.get("name", ""), item["id"]))
+    manifest["status"] = "ready" if manifest["stations"] else "empty"
+    manifest["generated_at_utc"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    manifest["years_included"] = sorted({
+        int(year) for station in manifest["stations"] for year in station.get("years", {})
+    })
+    manifest["station_count"] = len(manifest["stations"])
+    temporary = manifest_path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(manifest_path)
+    print(
+        f"Manifesto atualizado: {manifest['station_count']} estações; "
+        f"anos {manifest['years_included'][0] if manifest['years_included'] else '—'}–"
+        f"{manifest['years_included'][-1] if manifest['years_included'] else '—'}.",
+        flush=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -118,6 +118,20 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 .history-provider-note{font-size:10px;line-height:1.45;color:var(--muted);margin:6px 0 11px}
 @media(max-width:560px){.topbar{flex-wrap:wrap}.topbar nav{margin-left:auto}.history-download{grid-template-columns:1fr}.history-download a{width:100%}}
 
+
+/* Consulta histórica servida pelo acervo processado no GitHub Actions. */
+.history-map-layout{margin-top:12px}
+#history-map{height:440px;width:100%;border:1px solid var(--line);border-radius:11px;background:#dce4e8;z-index:1}
+.history-controls{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+.history-controls label{display:block}
+.history-controls input,.history-controls select{display:block;margin-top:4px}
+.history-map-layout .map-side{align-content:start}
+.history-map-layout .callout{line-height:1.5}
+.history-status a{color:var(--accent);font-weight:750}
+.history-table-wrap table{min-width:500px}
+@media(max-width:900px){.history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.history-controls{grid-template-columns:1fr}#history-map{height:360px}}
+
 </style>
 </head>
 <body>
@@ -182,102 +196,53 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 
   <section class="panel history-panel" id="consulta-historica">
     <div class="panel-head">
-      <div><h2>Consulta de dados históricos observados</h2><p class="sub">Importe séries oficiais e explore medições por estação, hora, dia ou semana.</p></div>
+      <div><h2>Consulta histórica por data</h2><p class="sub">Selecione um dia e veja no mapa quais estações automáticas do INMET possuem observações disponíveis.</p></div>
     </div>
     <div class="history-note">
-      <strong>Como funciona:</strong> escolha e carregue um arquivo CSV de uma estação ou um ZIP anual do INMET. O arquivo é lido somente neste navegador; não é enviado ao Vale1Km. Depois, selecione a estação, a variável e o intervalo. Os valores exibidos são as observações existentes no arquivo, sem interpolação ou preenchimento de falhas.
+      <strong>Banco histórico do Vale1Km:</strong> a primeira integração utiliza os arquivos horários oficiais das estações automáticas do INMET, publicados a partir de 2000. A coleta e a atualização são executadas pelo GitHub Actions; esta página apenas consulta os arquivos preparados. Os horários e a data selecionada estão em UTC.
     </div>
     <div class="history-sources">
-      <a href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET · arquivos automáticos</b><span>ZIPs anuais, observações horárias desde 2000</span></a>
-      <a href="https://bdmep.inmet.gov.br/" target="_blank" rel="noopener"><b>INMET · BDMEP</b><span>Séries históricas diárias das estações convencionais</span></a>
-      <a href="https://www.snirh.gov.br/hidroweb/serieshistoricas" target="_blank" rel="noopener"><b>ANA · HidroWeb</b><span>Chuva, cotas e vazões das estações hidrológicas</span></a>
-      <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM · Agroconnect</b><span>Dados meteorológicos horários e diários por estação</span></a>
+      <a href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET · dados históricos</b><span>Arquivos anuais oficiais das estações automáticas, desde 2000.</span></a>
+      <a href="https://bdmep.inmet.gov.br/" target="_blank" rel="noopener"><b>INMET · BDMEP</b><span>Séries históricas diárias das estações convencionais; integração em etapa futura.</span></a>
+      <a href="https://www.snirh.gov.br/hidroweb/acesso-api" target="_blank" rel="noopener"><b>ANA · HidroWeb</b><span>Dados de chuva, cotas e vazões; integração automatizada depende de autorização da ANA.</span></a>
+      <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM</b><span>Fonte regional a ser integrada após validação do acesso e dos metadados.</span></a>
     </div>
 
-    <div class="history-download">
-      <label>Arquivo anual de estações automáticas do INMET
-        <select id="hist-year">
-          <option value="2026" selected>2026 · até 31/10/2026</option>
-          <option value="2025">2025</option>
-          <option value="2024">2024</option>
-          <option value="2023">2023</option>
-          <option value="2022">2022</option>
-          <option value="2021">2021</option>
-          <option value="2020">2020</option>
-          <option value="2019">2019</option>
-          <option value="2018">2018</option>
-          <option value="2017">2017</option>
-          <option value="2016">2016</option>
-          <option value="2015">2015</option>
-          <option value="2014">2014</option>
-          <option value="2013">2013</option>
-          <option value="2012">2012</option>
-          <option value="2011">2011</option>
-          <option value="2010">2010</option>
-          <option value="2009">2009</option>
-          <option value="2008">2008</option>
-          <option value="2007">2007</option>
-          <option value="2006">2006</option>
-          <option value="2005">2005</option>
-          <option value="2004">2004</option>
-          <option value="2003">2003</option>
-          <option value="2002">2002</option>
-          <option value="2001">2001</option>
-          <option value="2000">2000</option>
-        </select>
-      </label>
-      <a id="hist-year-download" href="https://portal.inmet.gov.br/uploads/dadoshistoricos/2026.zip" target="_blank" rel="noopener">Baixar ZIP oficial do ano selecionado</a>
-      <span>O ZIP reúne arquivos de estações automáticas de todo o Brasil e pode ser grande. O leitor filtra os CSVs de Santa Catarina; também é possível carregar um CSV individual já extraído.</span>
-    </div>
-    <p class="history-provider-note">Para séries convencionais do INMET, baixe os dados pelo BDMEP. Para chuva, cota e vazão, exporte a série da estação no HidroWeb. A consulta automatizada da API nova da ANA exige autorização prévia do órgão. A EPAGRI/CIRAM informa a disponibilização de dados horários recentes e o fornecimento de séries maiores mediante solicitação.</p>
     <div class="history-controls">
-      <label class="history-file">Arquivo CSV ou ZIP
-        <input id="hist-file" type="file" accept=".csv,.txt,.zip">
-      </label>
-      <label>Estação
-        <select id="hist-station" disabled><option value="">Carregue um arquivo para listar as estações</option></select>
+      <label>Data de observação (UTC)
+        <input id="hist-date" type="date" disabled>
       </label>
       <label>Variável
-        <select id="hist-variable" disabled><option value="">Aguardando dados</option></select>
-      </label>
-      <label>Agregação
-        <select id="hist-aggregation" disabled>
-          <option value="hour">Horária / original</option>
-          <option value="day">Diária</option>
-          <option value="week">Semanal</option>
-        </select>
+        <select id="hist-variable" disabled><option value="">Selecione uma estação no mapa</option></select>
       </label>
     </div>
-    <div class="history-controls history-time-controls">
-      <label>Data e hora inicial <input id="hist-start" type="datetime-local" disabled></label>
-      <label>Data e hora final <input id="hist-end" type="datetime-local" disabled></label>
-      <button id="hist-apply" class="history-primary" type="button" disabled>Aplicar período</button>
+
+    <div class="map-layout history-map-layout">
+      <div>
+        <div id="history-map" role="img" aria-label="Mapa das estações automáticas do INMET com dados na data selecionada"></div>
+        <p id="history-map-fallback" class="callout" hidden>O mapa não carregou. A consulta continua disponível após a correção do carregamento cartográfico.</p>
+      </div>
+      <div class="map-side">
+        <div class="callout" id="hist-station-info"><strong>Nenhuma estação selecionada.</strong> Escolha um marcador no mapa para consultar as observações.</div>
+        <div class="callout"><strong>Estações no mapa:</strong> aparecem somente postos com observações registradas no dia selecionado. A presença do marcador não significa que todas as variáveis tenham valores válidos em todas as horas.</div>
+        <div class="callout"><strong>Área de coleta:</strong> janela regional ampla ao redor do Vale do Itajaí. O retângulo geográfico usado para filtrar a rede não é uma delimitação oficial da bacia hidrográfica.</div>
+      </div>
     </div>
-    <div class="history-quick" aria-label="Períodos rápidos">
-      <button type="button" data-range="1" disabled>Última hora</button>
-      <button type="button" data-range="6" disabled>6 horas</button>
-      <button type="button" data-range="24" disabled>24 horas</button>
-      <button type="button" data-range="168" disabled>7 dias</button>
-      <button type="button" data-range="720" disabled>30 dias</button>
-      <button type="button" data-range="all" disabled>Todo o histórico</button>
-    </div>
-    <p id="hist-status" class="history-status" role="status" aria-live="polite">Nenhum arquivo carregado. Baixe uma série nos portais oficiais e selecione o CSV ou ZIP aqui.</p>
+
+    <p id="hist-status" class="history-status" role="status" aria-live="polite">Carregando o catálogo histórico…</p>
     <div class="history-summary" id="hist-summary" hidden></div>
     <div class="history-chart-wrap">
-      <svg id="hist-chart" viewBox="0 0 1000 340" role="img" aria-label="Gráfico da série temporal" hidden></svg>
-      <div id="hist-chart-empty" class="empty">O gráfico aparecerá depois que uma série válida for carregada.</div>
+      <svg id="hist-chart" viewBox="0 0 1000 340" role="img" aria-label="Gráfico das observações da estação selecionada" hidden></svg>
+      <div id="hist-chart-empty" class="empty">Selecione uma data e uma estação no mapa para visualizar a série horária.</div>
     </div>
-    <p class="history-footnote" id="hist-footnote">Horários identificados como UTC no cabeçalho são convertidos para o fuso do navegador na visualização. Registros sem hora são tratados como dados diários. A resolução e as lacunas dependem da estação e do arquivo de origem.</p>
+    <p class="history-footnote" id="hist-footnote">Os dados do INMET são armazenados em UTC, sem deslocamento de fuso. Valores ausentes não são preenchidos nem interpolados. A cobertura varia entre estações e anos.</p>
     <div class="table-wrap history-table-wrap">
-      <table><thead><tr><th>Data / hora</th><th>Valor</th><th>Unidade / variável</th></tr></thead><tbody id="hist-rows"></tbody></table>
-      <div id="hist-table-empty" class="empty">Nenhuma observação para exibir.</div>
+      <table><thead><tr><th>Data / hora (UTC)</th><th>Valor</th><th>Variável / unidade</th></tr></thead><tbody id="hist-rows"></tbody></table>
+      <div id="hist-table-empty" class="empty">Nenhuma observação selecionada.</div>
     </div>
-    <div class="history-actions">
-      <button id="hist-export" type="button" disabled>Exportar série filtrada (CSV)</button>
-      <button id="hist-clear" type="button">Limpar arquivo</button>
-    </div>
+    <p class="history-provider-note">A primeira versão integra apenas as estações automáticas do INMET que possuem coordenadas dentro da janela regional e registros no ZIP anual. Séries convencionais, estações fluviométricas da ANA e redes EPAGRI/CIRAM serão incorporadas separadamente depois da validação do acesso e da estrutura de cada fonte.</p>
+    <p class="history-provider-note">A base ainda não foi coletada? <a href="https://github.com/adonaiiL/vale1km/actions/workflows/atualizar-historico-inmet.yml" target="_blank" rel="noopener">Abra o workflow de coleta no GitHub Actions</a> e execute a importação inicial com os valores padrão (2000 até o ano atual).</p>
   </section>
-
   <section class="panel">
     <div class="panel-head"><div><h2>Fontes e acesso às séries</h2><p class="sub">Fontes primárias e estudos utilizados para compor o inventário. Os links permitem consultar os registros originais.</p></div></div>
     <div class="sources">
@@ -303,8 +268,7 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 </main>
 <footer>Vale1Km · Acervo regional em construção · Períodos históricos sujeitos à confirmação nos arquivos originais das instituições responsáveis.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="historico.js" defer></script>
+<script src="historico.js?v=2" defer></script>
 <script>
 (function(){
 "use strict";

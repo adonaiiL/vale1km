@@ -19,15 +19,26 @@ on:
       - 'scripts/dominio.py'
       - '.github/workflows/deploy-site.yml'
       - '.github/workflows/vale1km.yml'
+      - '.github/workflows/atualizar-historico-inmet.yml'
+      - 'data/historico/inmet/**'
   workflow_run:
     workflows: ['Vale1Km']
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      modo:
+        description: Tipo de publicação
+        required: true
+        default: normal
+        type: choice
+        options:
+          - normal
+          - historico
 
 permissions:
   contents: write
-  actions: read
+  actions: write
   pages: write
   id-token: write
 
@@ -59,11 +70,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+          DEPLOY_MODE: ${{ github.event.inputs.modo || 'normal' }}
         shell: bash
         run: |
           set -Eeuo pipefail
           mkdir -p site/resultados
           UI_ONLY=0
+          if [[ "${DEPLOY_MODE}" == "historico" ]]; then
+            UI_ONLY=1
+            echo "Publicação do acervo histórico: preservando resultados WRF já publicados, sem executar pós-processamento."
+          fi
           if [[ "${GITHUB_EVENT_NAME}" == "push" && -n "${GITHUB_EVENT_PATH:-}" ]]; then
             if jq -e '.head_commit.message | strings | contains("[ui]")' "$GITHUB_EVENT_PATH" >/dev/null 2>&1; then
               UI_ONLY=1
@@ -278,6 +294,10 @@ jobs:
           cp viewer.js site/viewer.js
           cp estacoes.html site/estacoes.html
           cp historico.js site/historico.js
+          if [[ -d data/historico/inmet ]]; then
+            mkdir -p site/data/historico/inmet
+            cp -a data/historico/inmet/. site/data/historico/inmet/
+          fi
           touch site/.nojekyll
           du -sh site site/resultados
 

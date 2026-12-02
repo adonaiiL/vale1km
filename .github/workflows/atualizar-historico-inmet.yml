@@ -1,0 +1,101 @@
+name: Atualizar acervo histórico do INMET
+
+on:
+  # Atualização mensal apenas do ano corrente; o histórico completo é feito
+  # pela execução manual, para não baixar dezenas de arquivos grandes todo mês.
+  schedule:
+    - cron: '17 8 1 * *'
+  workflow_dispatch:
+    inputs:
+      start_year:
+        description: Primeiro ano a importar (o portal do INMET possui dados desde 2000).
+        required: true
+        default: '2000'
+        type: string
+      end_year:
+        description: Último ano a importar. Use "current" para o ano atual.
+        required: true
+        default: 'current'
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vale1km-acervo-inmet
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Baixar o código do repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/requirements/historico.txt
+
+      - name: Instalar dependência de coleta
+        run: python -m pip install --disable-pip-version-check --requirement .github/requirements/historico.txt
+
+      - name: Definir intervalo da coleta
+        id: periodo
+        env:
+          INPUT_START_YEAR: ${{ inputs.start_year || '2000' }}
+          INPUT_END_YEAR: ${{ inputs.end_year || 'current' }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == "schedule" ]]; then
+            # O portal republica o ZIP do ano corrente à medida que chegam observações.
+            START_YEAR="$(date -u +%Y)"
+            END_YEAR="$START_YEAR"
+          else
+            START_YEAR="${INPUT_START_YEAR:-2000}"
+            END_YEAR="${INPUT_END_YEAR:-current}"
+          fi
+          echo "start_year=$START_YEAR" >> "$GITHUB_OUTPUT"
+          echo "end_year=$END_YEAR" >> "$GITHUB_OUTPUT"
+          echo "Coleta solicitada: $START_YEAR até $END_YEAR."
+
+      - name: Baixar e processar os ZIPs oficiais no runner do GitHub
+        run: |
+          python scripts/atualizar_historico_inmet.py \
+            --start-year "${{ steps.periodo.outputs.start_year }}" \
+            --end-year "${{ steps.periodo.outputs.end_year }}" \
+            --output data/historico/inmet
+
+      - name: Versionar somente a base regional processada
+        id: commit
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/historico/inmet
+          if git diff --cached --quiet; then
+            echo "Nenhuma alteração na base histórica."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --cached --stat
+          git commit -m "[historico] atualizar acervo automático do INMET"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Solicitar publicação do site sem recalcular o WRF
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-site.yml --ref main -f modo=historico

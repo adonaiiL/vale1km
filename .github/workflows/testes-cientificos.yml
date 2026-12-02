@@ -20,6 +20,9 @@ on:
       - 'scripts/patch_wps.py'
       - 'viewer.js'
       - 'index.html'
+      - 'estacoes.html'
+      - 'historico.js'
+      - 'scripts/atualizar_historico_inmet.py'
       - 'tests/**'
       - '.github/requirements/tests.txt'
       - '.github/workflows/**'
@@ -43,6 +46,9 @@ on:
       - 'scripts/dominio.py'
       - 'viewer.js'
       - 'index.html'
+      - 'estacoes.html'
+      - 'historico.js'
+      - 'scripts/atualizar_historico_inmet.py'
       - 'tests/**'
       - '.github/requirements/tests.txt'
       - '.github/workflows/**'
@@ -85,8 +91,10 @@ jobs:
       - name: Executar testes de regressão
         run: python -m unittest discover -s tests -v
 
-      - name: Verificar sintaxe do visualizador JavaScript
-        run: node --check viewer.js
+      - name: Verificar sintaxe dos módulos JavaScript
+        run: |
+          node --check viewer.js
+          node --check historico.js
 
       - name: Verificar sintaxe YAML de todos os workflows
         run: |
