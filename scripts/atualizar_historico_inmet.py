@@ -108,6 +108,24 @@ def inside_region(lat: float, lon: float) -> bool:
     )
 
 
+def normalize_uf(value: str | None) -> str | None:
+    """Normaliza a UF sem confundir o código da região com a unidade federativa."""
+    raw = normalize(str(value or ""))
+    raw = re.sub(r"\\s+", " ", raw).strip(" .;")
+    if not raw:
+        return None
+    if "SANTA CATARINA" in raw:
+        return "SC"
+    return raw if re.fullmatch(r"[A-Z]{2}", raw) else None
+
+
+def uf_from_filename(filename: str) -> str | None:
+    """Extrai a UF do padrão oficial INMET_<região>_<UF>_<código>_..."""
+    basename = Path(filename).name.upper()
+    match = re.match(r"^INMET_[A-Z]{1,2}_([A-Z]{2})_", basename)
+    return match.group(1) if match else None
+
+
 def parse_station_csv(
     content: str,
     filename: str = "estacao.csv",
@@ -147,7 +165,17 @@ def parse_station_csv(
     if header_index < 0:
         return reject("header_not_found")
 
-    uf = metadata.get("UF", "").strip().upper()
+    metadata_uf = normalize_uf(metadata.get("UF"))
+    filename_uf = uf_from_filename(filename)
+
+    # O nome oficial do CSV também codifica a UF. Use-o quando o metadado
+    # estiver ausente ou fora do padrão, mas nunca oculte uma divergência
+    # entre dois códigos válidos.
+    if metadata_uf and filename_uf and metadata_uf != filename_uf:
+        return reject("uf_metadata_filename_mismatch")
+    uf = metadata_uf or filename_uf
+    if uf is None:
+        return reject("uf_unresolved")
     if uf != "SC":
         return reject("not_santa_catarina")
 
