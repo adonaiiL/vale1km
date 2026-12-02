@@ -127,6 +127,30 @@ DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
         )
         self.assertEqual(diagnostics["uf_metadata_filename_mismatch"], 1)
 
+    def test_official_zip_header_uses_semicolon_after_colon_and_decimal_comma(self):
+        sample = """REGIAO:; S
+UF:; SC
+ESTACAO:; INDAIAL
+CODIGO (WMO):; A817
+LATITUDE:; -26,897
+LONGITUDE:; -49,233
+ALTITUDE:; 80,0
+DATA DE FUNDACAO:; 01/01/2006
+DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm);TEMPERATURA DO AR - BULBO SECO, HORARIA (°C)
+2018-02-03;00:00;1,2;24,5
+"""
+        diagnostics = Counter()
+        parsed = parse_station_csv(sample, "INMET_S_SC_A817_INDAIAL_01-01-2018_A_31-12-2018.CSV", diagnostics)
+        self.assertIsNotNone(parsed, diagnostics)
+        assert parsed is not None
+        self.assertEqual(parsed["id"], "A817")
+        self.assertEqual(parsed["uf"], "SC")
+        self.assertAlmostEqual(parsed["lat"], -26.897)
+        self.assertAlmostEqual(parsed["lon"], -49.233)
+        first = int(datetime(2018, 2, 3, 0, tzinfo=timezone.utc).timestamp())
+        self.assertEqual(parsed["records"][first]["precipitation_mm"], 1.2)
+        self.assertEqual(parsed["records"][first]["air_temperature_c"], 24.5)
+
     def test_non_santa_catarina_station_is_ignored(self):
         sample = """REGIAO: S
 UF: PR

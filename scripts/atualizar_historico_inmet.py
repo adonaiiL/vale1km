@@ -61,7 +61,9 @@ def normalize(value: str) -> str:
 
 
 def parse_number(value: str | None) -> float | None:
-    raw = str(value or "").strip().replace("\u00a0", "").replace(" ", "")
+    raw = str(value or "").strip().replace("\u00a0", "")
+    # O ZIP oficial usa "LATITUDE:; -26,897" — o valor chega com o ';' do separador.
+    raw = raw.lstrip(";").strip().replace(" ", "").rstrip("°º")
     if not raw or raw in {"-9999", "-9999.0", "-9999,0", "-"}:
         return None
     if "," in raw and "." in raw:
@@ -150,7 +152,7 @@ def parse_station_csv(
     for index, line in enumerate(lines[:50]):
         if ":" in line and index < 30:
             key, value = line.split(":", 1)
-            metadata[normalize(key)] = value.strip()
+            metadata[normalize(key).strip(";")] = value.strip().lstrip(";").strip()
         candidate_delimiter = ";" if ";" in line else ("," if "," in line else ";")
         try:
             cells = next(csv.reader([line], delimiter=candidate_delimiter))
