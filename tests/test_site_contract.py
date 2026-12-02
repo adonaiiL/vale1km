@@ -93,6 +93,14 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("      dominio:", workflow)
         self.assertIn('        default: "vale1km"', workflow)
 
+    
+    def test_pages_deploy_waits_for_artifact_propagation_and_retries(self):
+        workflow = (ROOT / ".github" / "workflows" / "deploy-site.yml").read_text(encoding="utf-8")
+        self.assertIn("stable_reads >= 3", workflow)
+        self.assertIn("sleep 15", workflow)
+        self.assertIn("id: deploy_retry", workflow)
+        self.assertIn("if: steps.deploy.outcome == 'failure'", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 90
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy_retry.outputs.page_url || steps.deploy.outputs.page_url }}
     steps:
       - name: Baixar o código da interface
         uses: actions/checkout@v4
@@ -316,18 +316,49 @@ jobs:
         run: |
           set -Eeuo pipefail
           endpoint="repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100"
+          stable_id=""
+          stable_size=""
+          stable_reads=0
           for tentativa in $(seq 1 30); do
             artifact="$(gh api "$endpoint" --jq '[.artifacts[]? | select(.name == "github-pages" and .expired == false)] | sort_by(.created_at) | last // empty' 2>/dev/null || true)"
             if [[ -n "$artifact" ]]; then
               artifact_id="$(jq -r '.id' <<< "$artifact")"
               artifact_size="$(jq -r '.size_in_bytes' <<< "$artifact")"
               if [[ "$artifact_size" =~ ^[0-9]+$ ]] && (( artifact_size > 0 )); then
-                echo "Artefato github-pages visível na API: ID $artifact_id, $artifact_size bytes."
-                exit 0
+                if [[ "$artifact_id" == "$stable_id" && "$artifact_size" == "$stable_size" ]]; then
+                  stable_reads=$((stable_reads + 1))
+                else
+                  stable_id="$artifact_id"
+                  stable_size="$artifact_size"
+                  stable_reads=1
+                fi
+                echo "Artefato github-pages visível: ID $artifact_id, $artifact_size bytes (confirmação $stable_reads/3)."
+                if (( stable_reads >= 3 )); then
+                  # A listagem de artefatos pode aparecer antes do endpoint consumido
+                  # internamente por deploy-pages; dá tempo para a propagação entre APIs.
+                  echo "Aguardando propagação final dos metadados do Pages."
+                  sleep 15
+                  final_artifact="$(gh api "$endpoint" --jq '[.artifacts[]? | select(.name == "github-pages" and .expired == false)] | sort_by(.created_at) | last // empty' 2>/dev/null || true)"
+                  final_id="$(jq -r '.id // empty' <<< "$final_artifact" 2>/dev/null || true)"
+                  final_size="$(jq -r '.size_in_bytes // 0' <<< "$final_artifact" 2>/dev/null || true)"
+                  if [[ "$final_id" == "$stable_id" && "$final_size" == "$stable_size" ]]; then
+                    echo "Artefato estável e propagado: ID $final_id, $final_size bytes."
+                    exit 0
+                  fi
+                  stable_id=""
+                  stable_size=""
+                  stable_reads=0
+                fi
+              else
+                stable_reads=0
               fi
+            else
+              stable_id=""
+              stable_size=""
+              stable_reads=0
             fi
-            echo "Artefato github-pages ainda não visível (tentativa $tentativa/30); aguardando 3s."
-            sleep 3
+            echo "Aguardando propagação do artefato (tentativa $tentativa/30); nova consulta em 5s."
+            sleep 5
           done
           echo "::error::O upload do Pages terminou, mas a API do GitHub não listou o artefato após 90 segundos."
           gh api "$endpoint" --jq '.artifacts[]? | {id,name,size_in_bytes,expired,created_at}' || true
@@ -335,6 +366,18 @@ jobs:
 
       - name: Publicar no GitHub Pages
         id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Aguardar antes de repetir a publicação
+        if: steps.deploy.outcome == 'failure'
+        run: |
+          echo "A API do GitHub Pages ainda não encontrou o artefato na primeira tentativa."
+          sleep 20
+
+      - name: Repetir publicação no GitHub Pages
+        id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       - name: Progresso, publicada
