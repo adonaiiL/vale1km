@@ -109,6 +109,15 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 @media(max-width:900px){.history-sources{grid-template-columns:repeat(2,minmax(0,1fr))}.history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.history-time-controls{grid-template-columns:1fr 1fr}.history-time-controls button{grid-column:1/-1}}
 @media(max-width:560px){.history-sources{grid-template-columns:1fr 1fr}.history-controls,.history-time-controls{grid-template-columns:1fr}.history-time-controls button{grid-column:auto}.history-chart-wrap{min-height:230px;padding:4px}.history-quick button{flex:1 1 28%;padding:8px 6px}.history-actions button{flex:1 1 100%;min-height:43px;font-size:13px}}
 
+
+.history-download{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:10px;align-items:end;padding:10px 12px;margin:10px 0 5px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.history-download label{display:block;margin:0;color:var(--muted);font-size:11px}
+.history-download select{display:block;margin-top:4px}
+.history-download a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 14px;border:1px solid #3984bc;border-radius:8px;background:#1c5d91;color:#fff;text-decoration:none;font-weight:750;font-size:12px}
+.history-download span{grid-column:1/-1;color:var(--muted);font-size:10px}
+.history-provider-note{font-size:10px;line-height:1.45;color:var(--muted);margin:6px 0 11px}
+@media(max-width:560px){.topbar{flex-wrap:wrap}.topbar nav{margin-left:auto}.history-download{grid-template-columns:1fr}.history-download a{width:100%}}
+
 </style>
 </head>
 <body>
@@ -184,6 +193,43 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
       <a href="https://www.snirh.gov.br/hidroweb/serieshistoricas" target="_blank" rel="noopener"><b>ANA · HidroWeb</b><span>Chuva, cotas e vazões das estações hidrológicas</span></a>
       <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM · Agroconnect</b><span>Dados meteorológicos horários e diários por estação</span></a>
     </div>
+
+    <div class="history-download">
+      <label>Arquivo anual de estações automáticas do INMET
+        <select id="hist-year">
+          <option value="2026" selected>2026 · até 31/10/2026</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="2022">2022</option>
+          <option value="2021">2021</option>
+          <option value="2020">2020</option>
+          <option value="2019">2019</option>
+          <option value="2018">2018</option>
+          <option value="2017">2017</option>
+          <option value="2016">2016</option>
+          <option value="2015">2015</option>
+          <option value="2014">2014</option>
+          <option value="2013">2013</option>
+          <option value="2012">2012</option>
+          <option value="2011">2011</option>
+          <option value="2010">2010</option>
+          <option value="2009">2009</option>
+          <option value="2008">2008</option>
+          <option value="2007">2007</option>
+          <option value="2006">2006</option>
+          <option value="2005">2005</option>
+          <option value="2004">2004</option>
+          <option value="2003">2003</option>
+          <option value="2002">2002</option>
+          <option value="2001">2001</option>
+          <option value="2000">2000</option>
+        </select>
+      </label>
+      <a id="hist-year-download" href="https://portal.inmet.gov.br/uploads/dadoshistoricos/2026.zip" target="_blank" rel="noopener">Baixar ZIP oficial do ano selecionado</a>
+      <span>O ZIP reúne arquivos de estações automáticas de todo o Brasil e pode ser grande. O leitor filtra os CSVs de Santa Catarina; também é possível carregar um CSV individual já extraído.</span>
+    </div>
+    <p class="history-provider-note">Para séries convencionais do INMET, baixe os dados pelo BDMEP. Para chuva, cota e vazão, exporte a série da estação no HidroWeb. A consulta automatizada da API nova da ANA exige autorização prévia do órgão. A EPAGRI/CIRAM informa a disponibilização de dados horários recentes e o fornecimento de séries maiores mediante solicitação.</p>
     <div class="history-controls">
       <label class="history-file">Arquivo CSV ou ZIP
         <input id="hist-file" type="file" accept=".csv,.txt,.zip">

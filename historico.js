@@ -17,6 +17,8 @@
   const tableEmpty = $("hist-table-empty");
   const exportButton = $("hist-export");
   const clearButton = $("hist-clear");
+  const yearSelect = $("hist-year");
+  const yearDownload = $("hist-year-download");
   let stations = [];
   let activeRows = [];
   let plottedRows = [];
@@ -158,10 +160,11 @@
       const key = item.key || item.name;
       if (!merged.has(key)) merged.set(key, { ...item, records:[], variables:[] });
       const target = merged.get(key);
+      const wasEmpty = target.records.length === 0;
       target.records.push(...item.records);
       target.variables = [...new Set([...target.variables, ...item.variables])];
       target.isUtc = target.isUtc || item.isUtc;
-      if (item.records.length > target.records.length) target.resolution = item.resolution;
+      if (wasEmpty) target.resolution = item.resolution;
     }
     return [...merged.values()].map((item) => {
       const unique = new Map();
@@ -239,7 +242,10 @@
   }
 
   function dateLabel(timestamp) {
-    return new Date(timestamp).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" });
+    const date = new Date(timestamp);
+    return activeStation && activeStation.resolution === "diária"
+      ? date.toLocaleDateString("pt-BR")
+      : date.toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" });
   }
 
   function configureStation() {
@@ -260,8 +266,19 @@
     if (preferred) { variableSelect.value = preferred; activeVariable = preferred; }
     const first = activeRows[0].time;
     const last = activeRows[activeRows.length - 1].time;
-    startInput.value = toInputDate(first);
-    endInput.value = toInputDate(last);
+    let firstInput = first, lastInput = last;
+    const isDaily = activeStation.resolution === "diária";
+    if (isDaily) {
+      const firstDate = new Date(first); firstDate.setHours(0, 0, 0, 0); firstInput = firstDate.getTime();
+      const lastDate = new Date(last); lastDate.setHours(23, 59, 0, 0); lastInput = lastDate.getTime();
+    }
+    startInput.value = toInputDate(firstInput);
+    endInput.value = toInputDate(lastInput);
+    const quickButtons = [...document.querySelectorAll(".history-quick button")];
+    quickButtons.forEach((button) => { button.hidden = isDaily && Number(button.dataset.range) <= 24; });
+    if (aggregationSelect.options && aggregationSelect.options.length) {
+      aggregationSelect.options[0].textContent = isDaily ? "Original (diária)" : "Horária / original";
+    }
     startInput.disabled = false;
     endInput.disabled = false;
     applyButton.disabled = false;
@@ -368,8 +385,12 @@
     const ticks = Math.min(5, points.length);
     for (let i = 0; i < ticks; i++) {
       const index = ticks === 1 ? 0 : Math.round(i * (points.length - 1) / (ticks - 1));
+      const tickDate = new Date(points[index].time);
+      const tickLabel = aggregationSelect.value === "hour" && activeStation.resolution !== "diária"
+        ? tickDate.toLocaleString("pt-BR", { dateStyle:"short", timeStyle:"short" })
+        : tickDate.toLocaleDateString("pt-BR");
       svg += '<text class="axislabel" x="' + x(index) + '" y="' + (height - 18) + '" text-anchor="middle">' +
-        escapeHtml(new Date(points[index].time).toLocaleString("pt-BR", { dateStyle:"short", timeStyle:aggregationSelect.value === "hour" ? "short" : undefined })) + "</text>";
+        escapeHtml(tickLabel) + "</text>";
     }
     const unitMatch = activeVariable.match(/\(([^)]+)\)\s*$/);
     svg += '<text class="axislabel" x="' + left + '" y="14">' + escapeHtml(activeVariable + (unitMatch ? "" : "")) + "</text>";
@@ -413,9 +434,15 @@
   function quickRange(hours) {
     if (!activeRows.length) return;
     const last = activeRows[activeRows.length - 1].time;
-    const first = hours === "all" ? activeRows[0].time : last - Number(hours) * 3600000;
-    startInput.value = toInputDate(Math.max(first, activeRows[0].time));
-    endInput.value = toInputDate(last);
+    const daily = activeStation && activeStation.resolution === "diária";
+    const first = hours === "all" ? activeRows[0].time : last - Number(hours) * (daily ? 86400000 : 3600000);
+    let firstValue = Math.max(first, activeRows[0].time), lastValue = last;
+    if (daily) {
+      const firstDate = new Date(firstValue); firstDate.setHours(0, 0, 0, 0); firstValue = firstDate.getTime();
+      const lastDate = new Date(lastValue); lastDate.setHours(23, 59, 0, 0); lastValue = lastDate.getTime();
+    }
+    startInput.value = toInputDate(firstValue);
+    endInput.value = toInputDate(lastValue);
     render();
   }
 
@@ -445,6 +472,12 @@
     button.addEventListener("click", () => quickRange(button.dataset.range));
   });
   exportButton.addEventListener("click", exportCsv);
+  function updateYearDownload() {
+    if (yearSelect && yearDownload) yearDownload.href = "https://portal.inmet.gov.br/uploads/dadoshistoricos/" + yearSelect.value + ".zip";
+  }
+  if (yearSelect) yearSelect.addEventListener("change", updateYearDownload);
+  updateYearDownload();
+
   clearButton.addEventListener("click", () => {
     fileInput.value = "";
     stations = [];
