@@ -19,6 +19,10 @@ header{padding:4px 8px 5px;background:var(--panel)}
 h1{font-size:16px;line-height:1;margin:0;letter-spacing:-.3px}
 header p{margin:1px 0 0;color:var(--muted);font-size:10px}
 .head-side{display:flex;align-items:center;gap:6px;min-width:0}
+.site-nav{display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
+.site-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:27px;padding:4px 11px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:650;background:var(--panel2)}
+.site-nav a:hover,.site-nav a:focus-visible{border-color:var(--accent);color:var(--text)}
+.site-nav a.active{background:#1c5d91;border-color:#3984bc;color:#fff}
 .status{font-size:10px;color:var(--muted);text-align:right;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .theme-btn{width:26px;height:26px;min-height:26px;padding:0;border-radius:7px;font-size:13px;line-height:1;flex:0 0 auto}
 .runbar{margin-top:3px}
@@ -270,6 +274,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
       <button id="theme" class="theme-btn" type="button" title="Tema claro" aria-label="Alternar tema claro e escuro">☀</button>
     </div>
   </div>
+  <nav class="site-nav" aria-label="Navegação do Vale1Km"><a class="active" href="index.html" aria-current="page">WRF</a><a href="estacoes.html">Estações</a></nav>
   <div id="run-progress" class="runbar" hidden>
     <div class="runbar-top"><strong id="run-progress-label">Rodada no GitHub</strong><span class="runbar-stats"><span id="run-progress-eta" class="eta"></span><span id="run-progress-pct" class="runbar-pct">0%</span></span></div>
     <div class="runbar-track" id="run-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="run-progress-fill"></div></div>

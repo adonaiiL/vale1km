@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Acervo histórico de estações meteorológicas, pluviométricas e fluviométricas da bacia do rio Itajaí, em Santa Catarina.">
+<meta name="theme-color" content="#101923">
+<title>Vale1Km | Estações do Vale do Itajaí</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#101923;--panel:#182431;--panel2:#202f3e;--field:#111b25;--line:#314353;--text:#edf4fb;--muted:#a9bac9;--accent:#6bb8ff;--blue:#58b8ff;--gold:#efbd63;--green:#63d6a2}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef1f4;--panel:#fff;--panel2:#f3f6f9;--field:#fff;--line:#d3d9e0;--text:#18222d;--muted:#5d6876;--accent:#0b5ed7;--blue:#1479c9;--gold:#a8760b;--green:#1b8f5a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{max-width:1500px;margin:0 auto}
+a{color:var(--accent)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand strong{font-size:20px;letter-spacing:-.4px}.brand small{display:block;color:var(--muted);font-size:11px}
+nav{display:flex;gap:7px;flex-wrap:wrap}
+nav a{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);text-decoration:none;font-size:12px;font-weight:700}
+nav a.active{background:#1c5d91;border-color:#3984bc;color:#fff}
+nav a:hover{border-color:var(--accent);color:var(--text)}
+main{padding:22px;display:grid;gap:16px}
+.hero{padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,var(--panel),var(--panel2))}
+.eyebrow{margin:0 0 6px;color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.8px;line-height:1.15;margin:0 0 8px}
+.hero p{max-width:950px;margin:0;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.stat{padding:14px 15px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.stat b{display:block;font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat span{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.stat:nth-child(1) b{color:var(--blue)}.stat:nth-child(2) b{color:var(--gold)}.stat:nth-child(3) b{color:var(--green)}.stat:nth-child(4) b{color:var(--accent)}
+.panel{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+h2{font-size:17px;letter-spacing:-.2px;margin:0 0 3px}
+.sub{color:var(--muted);font-size:12px;margin:0}
+.timeline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.milestone{border-left:3px solid var(--accent);border-radius:7px;background:var(--panel2);padding:10px 11px}
+.milestone b{display:block;font-size:17px;color:var(--accent)}
+.milestone p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.map-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,.8fr);gap:14px}
+#map{height:420px;width:100%;border:1px solid var(--line);border-radius:11px;background:#dce4e8;z-index:1}
+.map-side{display:flex;flex-direction:column;gap:9px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.h{background:var(--blue)}.dot.p{background:var(--gold)}.dot.m{background:var(--green)}
+.callout{background:var(--panel2);border-radius:9px;padding:11px;color:var(--muted);font-size:12px}
+.callout strong{color:var(--text)}
+.filters{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(180px,.7fr) auto;gap:8px;align-items:center}
+input,select,button{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 11px;min-height:39px}
+input,select{width:100%;min-width:0}button{cursor:pointer;font-weight:700}button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.count{color:var(--muted);font-size:12px;white-space:nowrap}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:11px}
+table{width:100%;border-collapse:collapse;min-width:760px;font-size:12px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;z-index:1}
+tr:last-child td{border-bottom:0}
+td b{display:block;font-size:12px}td small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.type{display:inline-block;border-radius:999px;padding:3px 7px;font-size:10px;font-weight:750;white-space:nowrap}
+.type.h{background:#17466a;color:#a9dcff}.type.p{background:#59431a;color:#ffe0a0}.type.m{background:#194b38;color:#b2f1d1}
+:root[data-theme="light"] .type.h{background:#deeffb;color:#14547f}:root[data-theme="light"] .type.p{background:#fff0ca;color:#77510a}:root[data-theme="light"] .type.m{background:#ddf5e8;color:#17613d}
+.empty{padding:25px;text-align:center;color:var(--muted)}
+.sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.source{display:block;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);text-decoration:none}
+.source b{display:block;color:var(--text);font-size:12px;margin-bottom:3px}
+.source span{display:block;color:var(--muted);font-size:11px}
+.method{color:var(--muted);font-size:11px;line-height:1.55}.method strong{color:var(--text)}
+footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
+[hidden]{display:none!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#182431;color:#edf4fb}
+.leaflet-popup-content{font:12px/1.45 system-ui,sans-serif}.leaflet-popup-content b{display:block;margin-bottom:3px}
+@media(max-width:900px){main{padding:14px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}.map-layout{grid-template-columns:1fr}.map-side{display:grid;grid-template-columns:1fr 1fr}.sources{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.topbar{padding:11px 13px;align-items:flex-start;flex-direction:column;gap:9px}.brand strong{font-size:18px}main{padding:10px;gap:10px}.hero{padding:16px}.panel{padding:12px}.stats{gap:7px}.stat{padding:11px}.stat b{font-size:21px}.timeline{grid-template-columns:1fr 1fr}.milestone{padding:9px}.filters{grid-template-columns:1fr}.count{white-space:normal}.map-side{grid-template-columns:1fr}#map{height:360px}.sources{grid-template-columns:1fr}footer{padding:0 12px 18px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><strong>Vale1Km</strong><small>Arquivo meteorológico e hidrológico do Vale do Itajaí</small></div>
+  <nav aria-label="Navegação principal"><a href="index.html">WRF</a><a class="active" href="estacoes.html" aria-current="page">Estações</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <p class="eyebrow">Acervo regional · Santa Catarina</p>
+    <h1>Estações meteorológicas e hidrológicas</h1>
+    <p>Inventário histórico de postos pluviométricos, estações meteorológicas e estações fluviométricas da bacia do rio Itajaí. Consulte códigos, localização e períodos de observação documentados nas fontes técnicas e acadêmicas.</p>
+  </section>
+
+  <section class="stats" aria-label="Marcos do acervo">
+    <div class="stat"><b>1918</b><span>Primeira estação fluviométrica da bacia, em Blumenau</span></div>
+    <div class="stat"><b>1930</b><span>Séries pluviométricas históricas localizadas em Pomerode e Blumenau</span></div>
+    <div class="stat"><b>43</b><span>Estações fluviométricas relacionadas no inventário histórico da bacia</span></div>
+    <div class="stat"><b>1970</b><span>Início da estação meteorológica convencional do INMET em Indaial</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Linha do tempo da rede de observação</h2><p class="sub">Marcos encontrados nos inventários e estudos consultados.</p></div></div>
+    <div class="timeline">
+      <div class="milestone"><b>1918</b><p>Instalação da primeira estação fluviométrica da bacia, em Blumenau (código 83800000).</p></div>
+      <div class="milestone"><b>1927–1930</b><p>Expansão da rede: o Plano da Bacia registra a instalação de 25 estações nesse intervalo.</p></div>
+      <div class="milestone"><b>1930</b><p>Início de séries pluviométricas analisadas para Pomerode e Taió; há também registros horários históricos de Blumenau.</p></div>
+      <div class="milestone"><b>1970</b><p>Início de operação da estação meteorológica convencional do INMET em Indaial.</p></div>
+      <div class="milestone"><b>2000+</b><p>Arquivos anuais de observações horárias das estações automáticas do INMET disponíveis a partir de 2000.</p></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Mapa dos postos fluviométricos históricos</h2><p class="sub">Marcadores com coordenadas publicadas no inventário da bacia. Use os filtros da tabela para localizar registros.</p></div></div>
+    <div class="map-layout">
+      <div><div id="map" role="img" aria-label="Mapa dos postos fluviométricos históricos da bacia do rio Itajaí"></div><p id="map-fallback" class="callout" hidden>O mapa externo não carregou. A tabela e o inventário continuam disponíveis normalmente.</p></div>
+      <div class="map-side">
+        <div class="legend"><span><i class="dot h"></i> Fluviométricas</span><span><i class="dot p"></i> Pluviométricas</span><span><i class="dot m"></i> Meteorológicas</span></div>
+        <div class="callout"><strong>Fluviométricas:</strong> monitoram nível do rio e, em algumas, vazão. O inventário informa quando havia medição de descarga na seção.</div>
+        <div class="callout"><strong>Pluviométricas:</strong> as séries pluviométricas incluem períodos utilizados em estudos da bacia, inclusive registros anteriores à rede automática moderna.</div>
+        <div class="callout"><strong>Períodos:</strong> uma data inicial sem data final significa apenas que o documento consultado não indicou o encerramento. Não confirma operação atual ou continuidade da série.</div>
+        <div class="callout"><strong>Precisão espacial:</strong> só foram posicionados no mapa postos com coordenadas encontradas no inventário histórico. Os registros sem coordenadas verificadas permanecem apenas na tabela.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Inventário de estações</h2><p class="sub">Postos históricos ANA/DNAEE, séries pluviométricas de estudos publicados e estações meteorológicas identificadas.</p></div><span class="count" id="result-count">Carregando…</span></div>
+    <div class="filters">
+      <input id="search" type="search" placeholder="Pesquisar estação, município, rio, código ou período…" aria-label="Pesquisar estações">
+      <select id="kind" aria-label="Filtrar por tipo de estação">
+        <option value="all">Todas as categorias</option><option value="fluviométrica">Fluviométricas</option><option value="pluviométrica">Pluviométricas</option><option value="meteorológica">Meteorológicas</option>
+      </select>
+      <button id="reset" type="button">Limpar filtros</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Estação / código</th><th>Tipo</th><th>Rio / referência</th><th>Período documentado</th><th>Detalhes</th></tr></thead><tbody id="station-rows"></tbody></table>
+      <div id="no-results" class="empty" hidden>Nenhuma estação encontrada para esses filtros.</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Fontes e acesso às séries</h2><p class="sub">Fontes primárias e estudos utilizados para compor o inventário. Os links permitem consultar os registros originais.</p></div></div>
+    <div class="sources">
+      <a class="source" href="https://www.snirh.gov.br/hidroweb/serieshistoricas" target="_blank" rel="noopener"><b>ANA / SNIRH — HidroWeb</b><span>Consulta e download de séries históricas de estações fluviométricas e pluviométricas.</span></a>
+      <a class="source" href="https://bdmep.inmet.gov.br/" target="_blank" rel="noopener"><b>INMET — BDMEP</b><span>Dados meteorológicos históricos diários de estações convencionais.</span></a>
+      <a class="source" href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET — arquivos anuais</b><span>Arquivos de observações das estações automáticas, com séries nacionais a partir de 2000.</span></a>
+      <a class="source" href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM — Agroconnect</b><span>Consulta de estações, dados observados e produtos agrometeorológicos.</span></a>
+      <a class="source" href="https://www.aguas.sc.gov.br/jsmallfib_top/DHRI/Planos%20de%20Bacias/Plano%20da%20Bacia%20Hidrografica%20do%20Rio%20Itajai/cap-A1-secao-1.1.1.pdf" target="_blank" rel="noopener"><b>Plano da Bacia do Itajaí — inventário fluviométrico</b><span>Tabela A1.2: nomes, códigos, coordenadas e períodos históricos da rede fluviométrica.</span></a>
+      <a class="source" href="https://biblioteca.univali.br/pergamumweb/vinculos/pdf/Regina%20Luiza%20Gouvea.pdf" target="_blank" rel="noopener"><b>UNIVALI — estudo de precipitação (2017)</b><span>Inventário de postos pluviométricos e séries analisadas entre 1930 e 2013.</span></a>
+      <a class="source" href="https://openjicareport.jica.go.jp/pdf/10653541_02.pdf" target="_blank" rel="noopener"><b>JICA — estudo hidrológico Blumenau–Gaspar</b><span>Registros históricos de chuva e nível d'água, incluindo séries antigas de Blumenau e tributários.</span></a>
+      <a class="source" href="https://repositorio.ufsc.br/xmlui/bitstream/handle/123456789/193032/TCC_BIANCA_SOUZA.pdf?isAllowed=y&sequence=1" target="_blank" rel="noopener"><b>UFSC — metadados da estação INMET de Indaial</b><span>Catálogo acadêmico com data de início de operação e metadados da estação convencional.</span></a>
+      <a class="source" href="https://www.timbo.sc.gov.br/wp-content/uploads/2021/07/Edital-CGPPP-n%C2%B0-01-2021-Anexo-VII-Plano-de-Manejo-Parque-Morro-Azul.pdf" target="_blank" rel="noopener"><b>Plano de Manejo — estação Blumenau / CEOPS</b><span>Referência a dados meteorológicos de Blumenau no período 1992–2014.</span></a>
+    </div>
+  </section>
+
+  <section class="panel method">
+    <h2>Critérios e limitações do acervo</h2>
+    <p><strong>Estações fluviométricas:</strong> os 43 registros foram transcritos da Tabela A1.2 do Plano da Bacia do Itajaí. O documento apresenta períodos de funcionamento no momento do inventário e assinala se havia medição de vazão na seção. “Sim” e “Não” na coluna de detalhe representam o registro histórico de medição de descarga, não a situação atual do posto.</p>
+    <p><strong>Estações pluviométricas:</strong> os períodos 1930–2013 foram compilados de uma tese da UNIVALI que analisou séries de postos da bacia. O estudo da JICA acrescenta séries específicas de Blumenau, Gaspar, Garcia, Itoupava Central, Indaial e Doutor Pedrinho, com resoluções diária e horária.</p>
+    <p><strong>Estações meteorológicas:</strong> a estação convencional do INMET em Indaial (OMM 83872) iniciou operação em 14/10/1970, conforme catálogo acadêmico baseado em metadados do INMET. Uma publicação municipal cita a estação de Blumenau pertencente ao CEOPS com dados de 1992–2014.</p>
+    <p><strong>Uso científico:</strong> antes de calcular tendências, recordes ou extremos, confira os arquivos originais, mudanças de local, instrumentos, horários de leitura, falhas e consistência. Uma estação pode ter períodos descontínuos, e duas estações próximas não devem ser tratadas automaticamente como uma única série homogênea.</p>
+  </section>
+</main>
+<footer>Vale1Km · Acervo regional em construção · Períodos históricos sujeitos à confirmação nos arquivos originais das instituições responsáveis.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+"use strict";
+const hydro=[
+["Barragem de Taió","Itajaí do Oeste","83029900","1984–",null,-27.03972,-50.11861,true],
+["Taió","Itajaí do Oeste","83050000","1929–",1575,-27.11306,-49.99972,true],
+["Pouso Redondo","Rio das Pombas","83060000","1927–1967",130,-27.25722,-49.94889,true],
+["Vila Nova","Trombudo","83069900","1984–",248,-27.31139,-49.79639,true],
+["Trombudo Central","Trombudo","83070000","1942–1967",432,-27.29028,-49.77944,true],
+["Barracão","Itajaí do Sul","83100000","1955–1976",364,-27.68333,-49.33889,true],
+["Saltinho","Itajaí do Sul","83105000","1974–",483,-27.68389,-49.35583,true],
+["Jararaca","Itajaí do Sul","83120000","1930–1955",720,-27.60000,-49.45750,true],
+["Ituporanga","Itajaí do Sul","83250000","1929–",1774,-27.39861,-49.61000,true],
+["Rio do Sul (Itajaí do Sul)","Itajaí do Sul","83300000","1927–1947",2138,-27.21667,-49.62694,true],
+["Rio do Sul (Itajaí-Açu)","Itajaí-Açu","83300002","1941–1980",5100,-27.21667,-49.62694,true],
+["Rio do Sul-Novo","Itajaí-Açu","83300200","1978–",5100,-27.21194,-49.62694,true],
+["Barra do Prata","Hercílio","83345000","1977–",1420,-26.69833,-49.83028,true],
+["Presidente Getúlio","Krauel","83401000","1929–1963",307,-27.05000,-49.62694,false],
+["Nova Bremen","Hercílio","83421000","1928–1967",2901,-27.01667,-49.61000,false],
+["Ibirama","Hercílio","83440000","1928–",3314,-27.05389,-49.52528,true],
+["Subida","Itajaí-Açu","83460000","1929–1943",8963,-27.08333,-49.45750,false],
+["Neisse Central","Neisse Central","83480000","1942–1967",196,-27.06667,-49.35583,true],
+["Apiúna – Régua Nova","Itajaí-Açu","83500000","1995–",9241,-27.03722,-49.38972,false],
+["Apiúna","Itajaí-Açu","83500002","1927–",9242,-27.03722,-49.38972,true],
+["Warnow","Itajaí-Açu","83520000","1927–",9714,-26.94139,-49.28806,true],
+["Benedito Novo","Benedito","83660000","1929–",692,-26.78750,-49.35583,true],
+["Arrozeira","dos Cedros","83675000","1929–",455,-26.74083,-49.27111,true],
+["Timbó Novo","Benedito","83677000","1989–",1342,-26.82972,-49.27111,false],
+["Timbó","Benedito","83680000","1929–",1342,-26.82972,-49.27111,true],
+["Indaial","Itajaí-Açu","83690000","1929–",11151,-26.89111,-49.23722,true],
+["Passo Manso","Itajaí-Açu","83700000","1927–1967",11362,-26.88333,-49.15250,false],
+["Rio do Testo","Rio do Testo","83720000","1929–1967",106,-26.73333,-49.16944,true],
+["Itoupava","Itoupava","83760000","1929–1938",49,-26.78333,-49.08472,false],
+["Itoupava Seca","Itajaí-Açu","83780000","1928–1978",11719,-26.88333,-49.08472,true],
+["Blumenau (posto antigo)","Itajaí-Açu","83800000","1918–1979",11660,-26.83333,-49.05083,false],
+["Blumenau","Itajaí-Açu","83800002","1939– (fim não indicado)",11803,-26.91806,-49.05083,true],
+["Garcia","Ribeirão Garcia","83820000","1929–1967",127,-26.96667,-49.06778,true],
+["Gaspar","Itajaí-Açu","83840000","1927–",12141,-26.92556,-48.96583,false],
+["Ilhota-Montante","Itajaí-Açu","83859998","1987–1989",null,null,null,false],
+["Ilhota","Itajaí-Açu","83860000","1927–1988",12357,-26.90000,-48.86417,false],
+["Ilhota-Jusante","Itajaí-Açu","83870000","1989–",12357,-26.90250,-48.83028,false],
+["Luís Alves","Luís Alves","83880000","1929–",204,-26.72139,-48.93194,true],
+["Salseiro","Itajaí Mirim","83892990","1987–",284,-27.32833,-49.32194,false],
+["Botuverá – Montante","Itajaí Mirim","83892998","1986–",827,-27.19667,-49.08472,true],
+["Botuverá","Itajaí Mirim","83893000","1978–1992",859,-27.18333,-49.06778,true],
+["Brusque","Itajaí Mirim","83900000","1929–",1240,-27.10056,-48.93194,true],
+["Porto de Itajaí","Itajaí-Açu","83920000","1927–1937",null,-26.91667,-48.66083,false]
+];
+const rain=[
+["Luiz Alves","2648002","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Indaial","2649001","1982–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Pomerode","2649002","1930–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Blumenau","2649007","1945–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Rio dos Cedros","2649008","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Vitor Meireles (nome usado na tese)","2649058","1981–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Brusque","2748000","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Apiúna","2749000","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Ibirama","2749001","1934–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Ituporanga","2749002","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Taió","2749003","1930–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Timbó","2749004","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Pouso Redondo","2749006","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Alfredo Wagner / Lomba Alta","2749007","1941–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Trombudo Central","2749013","1946–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Vidal Ramos","2749033","1977–2013","Tese UNIVALI (2017) — série pluviométrica"],
+["Blumenau (INMET, pluviômetro horário)","02649020","1930–1968","Estudo JICA — registros horários históricos de precipitação"],
+["Blumenau (DNAEE, chuva diária e horária)","02649007","1944–1986","Estudo JICA — chuva diária e registros horários automáticos"],
+["Gaspar (DNAEE)","02648000","1935–1966","Estudo JICA — série de precipitação diária"],
+["Passo Manso (DNAEE)","02649000","1935–1967","Estudo JICA — série de precipitação diária"],
+["Garcia (DNAEE)","02649009","1941–1985","Estudo JICA — série de precipitação diária"],
+["Itoupava Central (DNAEE)","02649010","1941–1985","Estudo JICA — série de precipitação diária"],
+["Indaial (pluviômetro horário)","02648005","1971–1982","Estudo JICA — registros horários de precipitação"],
+["Doutor Pedrinho (pluviômetro horário)","02649017","1981–1985","Estudo JICA — registros horários de precipitação"]
+];
+const weather=[
+["Indaial (INMET, estação convencional)","OMM 83872","14/10/1970– (fim não indicado)","Catálogo histórico da estação INMET; início de operação em 14 de outubro de 1970."],
+["Blumenau (CEOPS)","Código não confirmado na fonte","1992–2014","Plano de Manejo do Parque Morro Azul cita dados da estação do CEOPS nesse intervalo."]
+];
+const stations=[];
+hydro.forEach(function(r){stations.push({name:r[0],kind:"fluviométrica",code:r[2],river:r[1],period:r[3],lat:r[5],lon:r[6],source:"Plano da Bacia do Itajaí — Tabela A1.2",detail:(r[4]===null?"Área de drenagem não indicada. ":"Área de drenagem: "+r[4].toLocaleString("pt-BR")+" km². ")+"Medição de descarga indicada no inventário: "+(r[7]?"sim":"não")+". A indicação é histórica."});});
+rain.forEach(function(r){stations.push({name:r[0],kind:"pluviométrica",code:r[1],river:"—",period:r[2],lat:null,lon:null,source:r[3],detail:"Período de dados considerado no estudo; não implica série completa ou funcionamento ininterrupto."});});
+weather.forEach(function(r){stations.push({name:r[0],kind:"meteorológica",code:r[1],river:"—",period:r[2],lat:null,lon:null,source:r[3],detail:"Referência histórica encontrada em publicação técnica/acadêmica; confirmar metadados e arquivos originais antes de usar em análises."});});
+const search=document.getElementById("search");
+const kind=document.getElementById("kind");
+const rows=document.getElementById("station-rows");
+const count=document.getElementById("result-count");
+const noResults=document.getElementById("no-results");
+let map=null;
+let markerLayer=null;
+const colors={fluviométrica:"#58b8ff",pluviométrica:"#efbd63",meteorológica:"#63d6a2"};
+function esc(value){
+ return String(value===null||value===undefined?"":value)
+  .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+  .replaceAll('"',"&quot;").replaceAll("'","&#39;");
+}
+function filtered(){
+ const q=search.value.trim().toLocaleLowerCase("pt-BR");
+ return stations.filter(function(s){
+  const category=kind.value==="all"||s.kind===kind.value;
+  const hay=[s.name,s.code,s.river,s.period,s.source,s.detail].join(" ").toLocaleLowerCase("pt-BR");
+  return category&&(!q||hay.includes(q));
+ });
+}
+function render(){
+ const list=filtered();
+ count.textContent=list.length+" de "+stations.length+" registros";
+ rows.innerHTML=list.map(function(s){
+  const k=s.kind==="fluviométrica"?"h":(s.kind==="pluviométrica"?"p":"m");
+  return "<tr><td><b>"+esc(s.name)+"</b><small>Código: "+esc(s.code)+"</small></td><td><span class=\"type "+k+"\">"+esc(s.kind)+"</span></td><td>"+esc(s.river)+"</td><td><b>"+esc(s.period)+"</b><small>"+esc(s.source)+"</small></td><td>"+esc(s.detail)+"</td></tr>";
+ }).join("");
+ noResults.hidden=list.length!==0;
+ if(map&&markerLayer){
+  markerLayer.clearLayers();
+  list.forEach(function(s){
+   if(s.kind!=="fluviométrica"||!Number.isFinite(s.lat)||!Number.isFinite(s.lon))return;
+   const marker=L.circleMarker([s.lat,s.lon],{radius:6,color:colors[s.kind],weight:2,fillColor:colors[s.kind],fillOpacity:.85});
+   marker.bindPopup("<b>"+esc(s.name)+"</b>"+esc(s.river)+"<br>Código: "+esc(s.code)+"<br>Período: "+esc(s.period)+"<br>"+esc(s.source));
+   marker.addTo(markerLayer);
+  });
+ }
+}
+search.addEventListener("input",render);
+kind.addEventListener("change",render);
+document.getElementById("reset").addEventListener("click",function(){search.value="";kind.value="all";render();});
+if(window.L){
+ map=L.map("map",{scrollWheelZoom:false}).setView([-26.98,-49.45],9);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(map);
+ markerLayer=L.layerGroup().addTo(map);
+ render();
+ const points=hydro.filter(function(s){return Number.isFinite(s[5])&&Number.isFinite(s[6]);}).map(function(s){return [s[5],s[6]];});
+ if(points.length)map.fitBounds(points,{padding:[16,16]});
+}else{
+ document.getElementById("map").hidden=true;
+ document.getElementById("map-fallback").hidden=false;
+ render();
+}
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'estacoes.html'
       - 'viewer.js'
       - 'scripts/termo.py'
       - 'scripts/leitura.py'
@@ -269,9 +270,11 @@ jobs:
           set -Eeuo pipefail
           test -s index.html
           test -s viewer.js
+          test -s estacoes.html
           test -s site/resultados/manifest.json
           cp index.html site/index.html
           cp viewer.js site/viewer.js
+          cp estacoes.html site/estacoes.html
           touch site/.nojekyll
           du -sh site site/resultados
 
