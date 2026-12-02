@@ -14,12 +14,12 @@
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 body{max-width:1500px;margin:0 auto}
 a{color:var(--accent)}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand strong{font-size:20px;letter-spacing:-.4px}.brand small{display:block;color:var(--muted);font-size:11px}
-nav{display:flex;gap:7px;flex-wrap:wrap}
-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:5px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);text-decoration:none;font-size:12px;font-weight:700}
-nav a.active{background:#1c5d91;border-color:#3984bc;color:#fff}
-nav a:hover{border-color:var(--accent);color:var(--text)}
+.topbar nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.topbar nav a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 18px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);text-decoration:none;font-size:14px;font-weight:750}
+.topbar nav a.active{background:#1c5d91;border-color:#3984bc;color:#fff}
+.topbar nav a:hover{border-color:var(--accent);color:var(--text)}
 main{padding:22px;display:grid;gap:16px}
 .hero{padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(115deg,var(--panel),var(--panel2))}
 .eyebrow{margin:0 0 6px;color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
@@ -72,13 +72,49 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#182431;color:#edf4fb}
 .leaflet-popup-content{font:12px/1.45 system-ui,sans-serif}.leaflet-popup-content b{display:block;margin-bottom:3px}
 @media(max-width:900px){main{padding:14px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.timeline{grid-template-columns:repeat(2,minmax(0,1fr))}.map-layout{grid-template-columns:1fr}.map-side{display:grid;grid-template-columns:1fr 1fr}.sources{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.topbar{padding:11px 13px;align-items:flex-start;flex-direction:column;gap:9px}.brand strong{font-size:18px}main{padding:10px;gap:10px}.hero{padding:16px}.panel{padding:12px}.stats{gap:7px}.stat{padding:11px}.stat b{font-size:21px}.timeline{grid-template-columns:1fr 1fr}.milestone{padding:9px}.filters{grid-template-columns:1fr}.count{white-space:normal}.map-side{grid-template-columns:1fr}#map{height:360px}.sources{grid-template-columns:1fr}footer{padding:0 12px 18px}}
+@media(max-width:560px){.topbar{padding:8px 10px;align-items:center;flex-direction:row;gap:8px}.brand{min-width:0}.brand strong{font-size:18px}.brand small{font-size:10px}.topbar nav{gap:5px}.topbar nav a{min-height:42px;padding:8px 12px;font-size:13px}main{padding:10px;gap:10px}.hero{padding:16px}.panel{padding:12px}.stats{gap:7px}.stat{padding:11px}.stat b{font-size:21px}.timeline{grid-template-columns:1fr 1fr}.milestone{padding:9px}.filters{grid-template-columns:1fr}.count{white-space:normal}.map-side{grid-template-columns:1fr}#map{height:360px}.sources{grid-template-columns:1fr}footer{padding:0 12px 18px}}
+
+/* Consulta histórica client-side: arquivos originais permanecem no navegador. */
+.history-note{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:9px;background:var(--panel2);font-size:12px;color:var(--muted);margin-bottom:12px}
+.history-note strong{color:var(--text)}
+.history-sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:13px}
+.history-sources a{display:block;padding:10px 11px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;text-decoration:none}
+.history-sources b{display:block;font-size:11px;color:var(--text);margin-bottom:3px}
+.history-sources span{display:block;font-size:10px;color:var(--muted);line-height:1.4}
+.history-controls{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(140px,1fr));gap:9px;align-items:end;margin:10px 0}
+.history-controls label{margin:0;color:var(--muted);font-size:11px}
+.history-controls input,.history-controls select{display:block;margin-top:4px}
+.history-file input{padding:7px;min-height:42px}
+.history-time-controls{grid-template-columns:1fr 1fr auto}
+.history-time-controls button{min-height:42px}
+.history-primary{background:#1c5d91;border-color:#3984bc;color:#fff}
+.history-quick{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.history-quick button,.history-actions button{width:auto;min-height:35px;padding:7px 12px;background:var(--panel2);font-size:11px}
+.history-quick button:disabled{opacity:.45;cursor:not-allowed}
+.history-status{margin:10px 0;padding:9px 11px;background:var(--panel2);border-radius:8px;color:var(--muted);font-size:12px}
+.history-summary{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.history-summary span{display:block;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:11px;color:var(--muted)}
+.history-summary b{display:block;color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}
+.history-chart-wrap{min-height:300px;padding:8px;border:1px solid var(--line);border-radius:11px;background:var(--field);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#hist-chart{width:100%;height:auto;max-height:390px;display:block}
+#hist-chart .gridline{stroke:var(--line);stroke-width:1}
+#hist-chart .axislabel{fill:var(--muted);font:12px system-ui,sans-serif}
+#hist-chart .seriesline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+#hist-chart .seriesdot{fill:var(--accent);stroke:var(--field);stroke-width:1}
+.history-footnote{font-size:10px;color:var(--muted);margin:7px 0 10px}
+.history-table-wrap table{min-width:500px}
+.history-table-wrap td,.history-table-wrap th{padding:7px 9px}
+.history-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.history-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:900px){.history-sources{grid-template-columns:repeat(2,minmax(0,1fr))}.history-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.history-time-controls{grid-template-columns:1fr 1fr}.history-time-controls button{grid-column:1/-1}}
+@media(max-width:560px){.history-sources{grid-template-columns:1fr 1fr}.history-controls,.history-time-controls{grid-template-columns:1fr}.history-time-controls button{grid-column:auto}.history-chart-wrap{min-height:230px;padding:4px}.history-quick button{flex:1 1 28%;padding:8px 6px}.history-actions button{flex:1 1 100%;min-height:43px;font-size:13px}}
+
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><strong>Vale1Km</strong><small>Arquivo meteorológico e hidrológico do Vale do Itajaí</small></div>
-  <nav aria-label="Navegação principal"><a href="index.html">WRF</a><a class="active" href="estacoes.html" aria-current="page">Estações</a></nav>
+  <nav aria-label="Navegação do Vale1Km" class="site-nav"><a href="index.html">WRF</a><a class="active" href="estacoes.html" aria-current="page">Estações</a></nav>
 </header>
 <main>
   <section class="hero">
@@ -134,6 +170,68 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
     </div>
   </section>
 
+
+  <section class="panel history-panel" id="consulta-historica">
+    <div class="panel-head">
+      <div><h2>Consulta de dados históricos observados</h2><p class="sub">Importe séries oficiais e explore medições por estação, hora, dia ou semana.</p></div>
+    </div>
+    <div class="history-note">
+      <strong>Como funciona:</strong> escolha e carregue um arquivo CSV de uma estação ou um ZIP anual do INMET. O arquivo é lido somente neste navegador; não é enviado ao Vale1Km. Depois, selecione a estação, a variável e o intervalo. Os valores exibidos são as observações existentes no arquivo, sem interpolação ou preenchimento de falhas.
+    </div>
+    <div class="history-sources">
+      <a href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET · arquivos automáticos</b><span>ZIPs anuais, observações horárias desde 2000</span></a>
+      <a href="https://bdmep.inmet.gov.br/" target="_blank" rel="noopener"><b>INMET · BDMEP</b><span>Séries históricas diárias das estações convencionais</span></a>
+      <a href="https://www.snirh.gov.br/hidroweb/serieshistoricas" target="_blank" rel="noopener"><b>ANA · HidroWeb</b><span>Chuva, cotas e vazões das estações hidrológicas</span></a>
+      <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM · Agroconnect</b><span>Dados meteorológicos horários e diários por estação</span></a>
+    </div>
+    <div class="history-controls">
+      <label class="history-file">Arquivo CSV ou ZIP
+        <input id="hist-file" type="file" accept=".csv,.txt,.zip">
+      </label>
+      <label>Estação
+        <select id="hist-station" disabled><option value="">Carregue um arquivo para listar as estações</option></select>
+      </label>
+      <label>Variável
+        <select id="hist-variable" disabled><option value="">Aguardando dados</option></select>
+      </label>
+      <label>Agregação
+        <select id="hist-aggregation" disabled>
+          <option value="hour">Horária / original</option>
+          <option value="day">Diária</option>
+          <option value="week">Semanal</option>
+        </select>
+      </label>
+    </div>
+    <div class="history-controls history-time-controls">
+      <label>Data e hora inicial <input id="hist-start" type="datetime-local" disabled></label>
+      <label>Data e hora final <input id="hist-end" type="datetime-local" disabled></label>
+      <button id="hist-apply" class="history-primary" type="button" disabled>Aplicar período</button>
+    </div>
+    <div class="history-quick" aria-label="Períodos rápidos">
+      <button type="button" data-range="1" disabled>Última hora</button>
+      <button type="button" data-range="6" disabled>6 horas</button>
+      <button type="button" data-range="24" disabled>24 horas</button>
+      <button type="button" data-range="168" disabled>7 dias</button>
+      <button type="button" data-range="720" disabled>30 dias</button>
+      <button type="button" data-range="all" disabled>Todo o histórico</button>
+    </div>
+    <p id="hist-status" class="history-status" role="status" aria-live="polite">Nenhum arquivo carregado. Baixe uma série nos portais oficiais e selecione o CSV ou ZIP aqui.</p>
+    <div class="history-summary" id="hist-summary" hidden></div>
+    <div class="history-chart-wrap">
+      <svg id="hist-chart" viewBox="0 0 1000 340" role="img" aria-label="Gráfico da série temporal" hidden></svg>
+      <div id="hist-chart-empty" class="empty">O gráfico aparecerá depois que uma série válida for carregada.</div>
+    </div>
+    <p class="history-footnote" id="hist-footnote">Horários identificados como UTC no cabeçalho são convertidos para o fuso do navegador na visualização. Registros sem hora são tratados como dados diários. A resolução e as lacunas dependem da estação e do arquivo de origem.</p>
+    <div class="table-wrap history-table-wrap">
+      <table><thead><tr><th>Data / hora</th><th>Valor</th><th>Unidade / variável</th></tr></thead><tbody id="hist-rows"></tbody></table>
+      <div id="hist-table-empty" class="empty">Nenhuma observação para exibir.</div>
+    </div>
+    <div class="history-actions">
+      <button id="hist-export" type="button" disabled>Exportar série filtrada (CSV)</button>
+      <button id="hist-clear" type="button">Limpar arquivo</button>
+    </div>
+  </section>
+
   <section class="panel">
     <div class="panel-head"><div><h2>Fontes e acesso às séries</h2><p class="sub">Fontes primárias e estudos utilizados para compor o inventário. Os links permitem consultar os registros originais.</p></div></div>
     <div class="sources">
@@ -159,6 +257,8 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 </main>
 <footer>Vale1Km · Acervo regional em construção · Períodos históricos sujeitos à confirmação nos arquivos originais das instituições responsáveis.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="historico.js" defer></script>
 <script>
 (function(){
 "use strict";

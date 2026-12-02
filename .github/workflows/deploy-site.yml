@@ -6,6 +6,7 @@ on:
     paths:
       - 'index.html'
       - 'estacoes.html'
+      - 'historico.js'
       - 'viewer.js'
       - 'scripts/termo.py'
       - 'scripts/leitura.py'
@@ -275,6 +276,7 @@ jobs:
           cp index.html site/index.html
           cp viewer.js site/viewer.js
           cp estacoes.html site/estacoes.html
+          cp historico.js site/historico.js
           touch site/.nojekyll
           du -sh site site/resultados
 

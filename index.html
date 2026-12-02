@@ -260,6 +260,24 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
   .downloads .download-format{flex:1 1 100%;justify-content:flex-start}
   .downloads .download-format select{flex:1;min-width:0;min-height:46px;font-size:15px}
 }
+
+/* Navegação superior compartilhada com a página de estações. */
+.head{min-width:0}
+.head-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.site-nav{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;flex:0 0 auto}
+.site-nav a{min-height:42px;padding:8px 18px;border-radius:999px;font-size:14px;font-weight:750}
+@media(max-width:980px){
+  .head{align-items:center;gap:8px}
+  .head-actions{gap:7px}
+  .site-nav{gap:5px}
+  .site-nav a{min-height:42px;padding:8px 13px;font-size:13px}
+}
+@media(max-width:560px){
+  .head{flex-wrap:wrap}
+  .head-actions{width:100%;justify-content:space-between}
+  .status{max-width:34vw}
+}
+
 </style>
 <script src="viewer.js?v=19" defer></script>
 </head>
@@ -269,12 +287,14 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-of
 <header>
   <div class="head">
     <div><h1>Vale1Km</h1><p>WRF 1 km · Blumenau e Pomerode · ICON Global</p></div>
+    <div class="head-actions">
+      <nav class="site-nav" aria-label="Navegação do Vale1Km"><a class="active" href="index.html" aria-current="page">WRF</a><a href="estacoes.html">Estações</a></nav>
     <div class="head-side">
       <div id="result-status" class="status" role="status" aria-live="polite">Carregando resultados…</div>
       <button id="theme" class="theme-btn" type="button" title="Tema claro" aria-label="Alternar tema claro e escuro">☀</button>
     </div>
+    </div>
   </div>
-  <nav class="site-nav" aria-label="Navegação do Vale1Km"><a class="active" href="index.html" aria-current="page">WRF</a><a href="estacoes.html">Estações</a></nav>
   <div id="run-progress" class="runbar" hidden>
     <div class="runbar-top"><strong id="run-progress-label">Rodada no GitHub</strong><span class="runbar-stats"><span id="run-progress-eta" class="eta"></span><span id="run-progress-pct" class="runbar-pct">0%</span></span></div>
     <div class="runbar-track" id="run-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="run-progress-fill"></div></div>
