@@ -14,9 +14,10 @@ import json
 import math
 import re
 import sys
+import time
 import unicodedata
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -107,8 +108,21 @@ def inside_region(lat: float, lon: float) -> bool:
     )
 
 
-def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, Any] | None:
-    """Interpreta layouts históricos do INMET (até 2018 e a partir de 2019)."""
+def parse_station_csv(
+    content: str,
+    filename: str = "estacao.csv",
+    diagnostics: Counter[str] | None = None,
+) -> dict[str, Any] | None:
+    """Interpreta layouts históricos do INMET (até 2018 e a partir de 2019).
+
+    Quando informado, diagnostics conta explicitamente o motivo pelo qual
+    cada arquivo foi descartado, facilitando auditar anos sem séries regionais.
+    """
+    def reject(reason: str) -> None:
+        if diagnostics is not None:
+            diagnostics[reason] += 1
+        return None
+
     lines = content.replace("\ufeff", "").splitlines()
     metadata: dict[str, str] = {}
     header_index = -1
@@ -131,16 +145,18 @@ def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, 
             break
 
     if header_index < 0:
-        return None
+        return reject("header_not_found")
 
     uf = metadata.get("UF", "").strip().upper()
     if uf != "SC":
-        return None
+        return reject("not_santa_catarina")
 
     lat = parse_number(metadata.get("LATITUDE"))
     lon = parse_number(metadata.get("LONGITUDE"))
-    if lat is None or lon is None or not inside_region(lat, lon):
-        return None
+    if lat is None or lon is None:
+        return reject("coordinates_missing")
+    if not inside_region(lat, lon):
+        return reject("outside_regional_window")
 
     code = (
         metadata.get("CODIGO (WMO)")
@@ -153,7 +169,7 @@ def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, 
         if match:
             code = match.group(1)
     if not code:
-        return None
+        return reject("station_code_missing")
 
     name = metadata.get("ESTACAO", "").strip() or filename.rsplit(".", 1)[0]
     altitude = parse_number(metadata.get("ALTITUDE"))
@@ -170,7 +186,7 @@ def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, 
     date_index = next((i for i, name_ in enumerate(normalized_headers) if name_.startswith("DATA")), None)
     hour_index = next((i for i, name_ in enumerate(normalized_headers) if name_.startswith("HORA")), None)
     if date_index is None or hour_index is None or not recognized:
-        return None
+        return reject("observation_columns_not_recognized")
 
     records: dict[int, dict[str, float]] = {}
     data_text = "\n".join(lines[header_index + 1 :])
@@ -199,7 +215,7 @@ def parse_station_csv(content: str, filename: str = "estacao.csv") -> dict[str, 
             records.setdefault(stamp, {}).update(values)
 
     if not records:
-        return None
+        return reject("no_valid_observations")
     return {
         "id": code,
         "name": name,
@@ -228,6 +244,11 @@ def merge_station(target: dict[str, Any], parsed: dict[str, Any]) -> None:
 
 
 def download_archive(year: int, destination: Path) -> Path:
+    """Baixa um ZIP completo, repetindo transferências interrompidas.
+
+    O arquivo parcial nunca é usado pelo processador: só é promovido após
+    conferir Content-Length (quando fornecido), integridade ZIP e CRC dos membros.
+    """
     try:
         import requests
     except ImportError as exc:
@@ -238,19 +259,68 @@ def download_archive(year: int, destination: Path) -> Path:
         "User-Agent": "Mozilla/5.0 (compatible; Vale1Km-Historical-Collector/1.0)",
         "Accept": "application/zip,application/octet-stream,*/*",
     }
-    print(f"Baixando arquivo anual do INMET: {year} — {url}", flush=True)
-    response = requests.get(url, headers=headers, stream=True, timeout=(30, 240))
-    response.raise_for_status()
-    with destination.open("wb") as handle:
-        for chunk in response.iter_content(chunk_size=1024 * 1024):
-            if chunk:
-                handle.write(chunk)
-    if not zipfile.is_zipfile(destination):
-        destination.unlink(missing_ok=True)
-        raise RuntimeError(f"O arquivo publicado pelo INMET para {year} não é um ZIP válido.")
-    size_mb = destination.stat().st_size / (1024 * 1024)
-    print(f"Arquivo {year} recebido: {size_mb:.1f} MiB", flush=True)
-    return destination
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    partial = destination.with_name(destination.name + ".part")
+    max_attempts = 6
+
+    for attempt in range(1, max_attempts + 1):
+        received = 0
+        try:
+            print(
+                f"Baixando arquivo anual do INMET: {year} "
+                f"(tentativa {attempt}/{max_attempts}) — {url}",
+                flush=True,
+            )
+            with requests.get(
+                url, headers=headers, stream=True, timeout=(30, 300)
+            ) as response:
+                response.raise_for_status()
+                try:
+                    expected = int(response.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    expected = 0
+
+                with partial.open("wb") as handle:
+                    for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        if chunk:
+                            handle.write(chunk)
+                            received += len(chunk)
+
+            if expected and received != expected:
+                raise OSError(
+                    f"transferência incompleta: recebidos {received} de {expected} bytes"
+                )
+            if not zipfile.is_zipfile(partial):
+                raise zipfile.BadZipFile("o conteúdo recebido não é um ZIP válido")
+            with zipfile.ZipFile(partial) as archive:
+                damaged_member = archive.testzip()
+                if damaged_member:
+                    raise zipfile.BadZipFile(
+                        f"CRC inválido no membro {damaged_member!r}"
+                    )
+
+            partial.replace(destination)
+            size_mb = destination.stat().st_size / (1024 * 1024)
+            print(f"Arquivo {year} recebido e validado: {size_mb:.1f} MiB", flush=True)
+            return destination
+
+        except (requests.exceptions.RequestException, OSError, zipfile.BadZipFile) as exc:
+            partial.unlink(missing_ok=True)
+            if attempt >= max_attempts:
+                raise RuntimeError(
+                    f"Não foi possível baixar/validar o ZIP do INMET de {year} "
+                    f"após {max_attempts} tentativas. Último erro: {exc}"
+                ) from exc
+            delay = min(60, 5 * (2 ** (attempt - 1)))
+            print(
+                f"Falha temporária no ZIP de {year}: {exc}. "
+                f"Nova tentativa em {delay}s.",
+                file=sys.stderr,
+                flush=True,
+            )
+            time.sleep(delay)
+
+    raise RuntimeError(f"Falha inesperada ao baixar o arquivo do INMET de {year}.")
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
@@ -278,6 +348,7 @@ def load_manifest(path: Path) -> dict[str, Any]:
 
 def process_year(year: int, archive: Path, output: Path) -> dict[str, dict[str, Any]]:
     grouped: dict[str, dict[str, Any]] = {}
+    diagnostics: Counter[str] = Counter()
     with zipfile.ZipFile(archive) as zipped:
         csv_files = [item for item in zipped.infolist() if not item.is_dir() and item.filename.lower().endswith(".csv")]
         if not csv_files:
@@ -289,13 +360,22 @@ def process_year(year: int, archive: Path, output: Path) -> dict[str, dict[str, 
                     content = raw.decode("utf-8-sig")
                 except UnicodeDecodeError:
                     content = raw.decode("cp1252", errors="replace")
-                parsed = parse_station_csv(content, Path(item.filename).name)
+                parsed = parse_station_csv(content, Path(item.filename).name, diagnostics)
                 if parsed:
+                    diagnostics["accepted"] += 1
                     merge_station(grouped, parsed)
             except (UnicodeDecodeError, csv.Error, OSError) as exc:
+                diagnostics["file_read_error"] += 1
                 print(f"Aviso: arquivo ignorado ({item.filename}): {exc}", file=sys.stderr)
             if number % 100 == 0:
                 print(f"{year}: {number}/{len(csv_files)} arquivos analisados", flush=True)
+
+    summary = ", ".join(f"{key}={value}" for key, value in sorted(diagnostics.items()))
+    print(
+        f"{year}: {len(csv_files)} CSVs analisados; "
+        f"{len(grouped)} estações regionais reconhecidas. Diagnóstico: {summary or 'sem arquivos CSV'}",
+        flush=True,
+    )
 
     year_entries: dict[str, dict[str, Any]] = {}
     for station_id, station in sorted(grouped.items()):
@@ -366,6 +446,8 @@ def main() -> int:
     manifest_path = output / "manifest.json"
     manifest = load_manifest(manifest_path)
     indexed = {item["id"]: item for item in manifest["stations"] if isinstance(item, dict) and item.get("id")}
+    years_without_regional_series = set(manifest.get("years_without_regional_series", []))
+    years_checked = set(manifest.get("years_checked", []))
 
     import tempfile
     with tempfile.TemporaryDirectory(prefix="vale1km-inmet-") as temp:
@@ -373,6 +455,11 @@ def main() -> int:
         for year in range(args.start_year, end_year + 1):
             archive = download_archive(year, temp_dir / f"{year}.zip")
             year_data = process_year(year, archive, output)
+            years_checked.add(year)
+            if not year_data:
+                years_without_regional_series.add(year)
+            else:
+                years_without_regional_series.discard(year)
             for station_id, year_entry in year_data.items():
                 item = indexed.setdefault(station_id, {
                     "id": station_id,
@@ -384,8 +471,16 @@ def main() -> int:
                 item["uf"] = year_entry["uf"]
                 item.setdefault("years", {})[str(year)] = year_entry
 
+    if not indexed:
+        raise RuntimeError(
+            "Nenhuma estação regional foi reconhecida em todo o intervalo. "
+            "A coleta foi interrompida para não publicar um catálogo vazio; "
+            "consulte os diagnósticos por ano acima."
+        )
     manifest["stations"] = sorted(indexed.values(), key=lambda item: (item.get("name", ""), item["id"]))
-    manifest["status"] = "ready" if manifest["stations"] else "empty"
+    manifest["status"] = "ready"
+    manifest["years_checked"] = sorted(years_checked)
+    manifest["years_without_regional_series"] = sorted(years_without_regional_series)
     manifest["generated_at_utc"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     manifest["years_included"] = sorted({
         int(year) for station in manifest["stations"] for year in station.get("years", {})

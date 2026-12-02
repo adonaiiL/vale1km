@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+import io
+import sys
+import tempfile
+import types
 import unittest
+import zipfile
+from collections import Counter
 from datetime import datetime, timezone
+from pathlib import Path
+from unittest.mock import patch
 
-from scripts.atualizar_historico_inmet import parse_station_csv
+from scripts.atualizar_historico_inmet import download_archive, parse_station_csv
 
 
 class InmetHistoricalParserTests(unittest.TestCase):
@@ -50,7 +58,7 @@ DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm);TEMPERATURA DO AR - BULBO SECO
         self.assertEqual(parsed["records"][stamp]["air_temperature_c"], 23.5)
         self.assertEqual(parsed["records"][stamp]["wind_speed_ms"], 1.8)
 
-    def test_station_outside_regional_window_is_ignored(self):
+    def test_station_outside_regional_window_is_ignored_and_reason_recorded(self):
         sample = """REGIAO: S
 UF: SC
 ESTACAO: FLORIANOPOLIS
@@ -61,7 +69,9 @@ ALTITUDE: 5
 DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
 2026/10/31;2300;1.0
 """
-        self.assertIsNone(parse_station_csv(sample, "INMET_S_SC_A806_FLORIANOPOLIS.CSV"))
+        diagnostics = Counter()
+        self.assertIsNone(parse_station_csv(sample, "INMET_S_SC_A806_FLORIANOPOLIS.CSV", diagnostics))
+        self.assertEqual(diagnostics["outside_regional_window"], 1)
 
     def test_non_santa_catarina_station_is_ignored(self):
         sample = """REGIAO: S
@@ -74,7 +84,61 @@ ALTITUDE: 900
 DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
 2026/10/31;2300;1.0
 """
-        self.assertIsNone(parse_station_csv(sample, "INMET_S_PR_A807_CURITIBA.CSV"))
+        diagnostics = Counter()
+        self.assertIsNone(parse_station_csv(sample, "INMET_S_PR_A807_CURITIBA.CSV", diagnostics))
+        self.assertEqual(diagnostics["not_santa_catarina"], 1)
+
+
+class InmetDownloadRetryTests(unittest.TestCase):
+    def test_retries_when_stream_is_interrupted_mid_download(self):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("sample.csv", "valid data")
+        valid_zip = stream.getvalue()
+
+        class RequestException(Exception):
+            pass
+
+        class Response:
+            def __init__(self, broken):
+                self.broken = broken
+                self.headers = {"Content-Length": str(len(valid_zip))}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def raise_for_status(self):
+                return None
+
+            def iter_content(self, chunk_size):
+                if self.broken:
+                    yield valid_zip[:17]
+                    raise RequestException("simulated incomplete read")
+                yield valid_zip
+
+        calls = {"count": 0}
+
+        def fake_get(*_args, **_kwargs):
+            calls["count"] += 1
+            return Response(broken=calls["count"] == 1)
+
+        fake_requests = types.SimpleNamespace(
+            get=fake_get,
+            exceptions=types.SimpleNamespace(RequestException=RequestException),
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "2012.zip"
+            with patch.dict(sys.modules, {"requests": fake_requests}):
+                with patch("scripts.atualizar_historico_inmet.time.sleep"):
+                    result = download_archive(2012, destination)
+            self.assertEqual(calls["count"], 2)
+            self.assertEqual(result, destination)
+            self.assertTrue(zipfile.is_zipfile(destination))
+            self.assertFalse(destination.with_name("2012.zip.part").exists())
 
 
 if __name__ == "__main__":
