@@ -111,7 +111,7 @@ def inside_region(lat: float, lon: float) -> bool:
 def normalize_uf(value: str | None) -> str | None:
     """Normaliza a UF sem confundir o código da região com a unidade federativa."""
     raw = normalize(str(value or ""))
-    raw = re.sub(r"\\s+", " ", raw).strip(" .;")
+    raw = re.sub(r"\s+", " ", raw).strip(" .;")
     if not raw:
         return None
     if "SANTA CATARINA" in raw:
@@ -193,7 +193,7 @@ def parse_station_csv(
         or ""
     ).strip().upper()
     if not code:
-        match = re.search(r"_(A\d{3})_", filename.upper())
+        match = re.search(r"_([A-Z]\d{3})_", filename.upper())
         if match:
             code = match.group(1)
     if not code:
