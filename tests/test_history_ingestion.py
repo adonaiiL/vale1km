@@ -73,6 +73,60 @@ DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
         self.assertIsNone(parse_station_csv(sample, "INMET_S_SC_A806_FLORIANOPOLIS.CSV", diagnostics))
         self.assertEqual(diagnostics["outside_regional_window"], 1)
 
+    def test_uf_is_fallback_to_official_filename_when_metadata_is_missing(self):
+        sample = """REGIAO: S
+ESTACAO: INDAIAL
+CODIGO (WMO): A817
+LATITUDE: -26.897
+LONGITUDE: -49.233
+ALTITUDE: 80.0
+DATA DE FUNDACAO: 01/01/2006
+DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
+2018-02-03;00:00;1.2
+"""
+        parsed = parse_station_csv(sample, "INMET_S_SC_A817_INDAIAL_01-01-2000_A_31-12-2018.CSV")
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["uf"], "SC")
+        self.assertEqual(parsed["id"], "A817")
+
+    def test_full_state_name_in_uf_metadata_is_normalized(self):
+        sample = """REGIAO: S
+UF: Santa Catarina
+ESTACAO: INDAIAL
+CODIGO (WMO): A817
+LATITUDE: -26.897
+LONGITUDE: -49.233
+ALTITUDE: 80.0
+DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
+2018-02-03;00:00;1.2
+"""
+        parsed = parse_station_csv(sample, "INMET_S_SC_A817_INDAIAL.CSV")
+        self.assertIsNotNone(parsed)
+        assert parsed is not None
+        self.assertEqual(parsed["uf"], "SC")
+
+    def test_conflicting_metadata_and_filename_uf_is_rejected(self):
+        sample = """REGIAO: S
+UF: PR
+ESTACAO: INDAIAL
+CODIGO (WMO): A817
+LATITUDE: -26.897
+LONGITUDE: -49.233
+ALTITUDE: 80.0
+DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
+2018-02-03;00:00;1.2
+"""
+        diagnostics = Counter()
+        self.assertIsNone(
+            parse_station_csv(
+                sample,
+                "INMET_S_SC_A817_INDAIAL.CSV",
+                diagnostics,
+            )
+        )
+        self.assertEqual(diagnostics["uf_metadata_filename_mismatch"], 1)
+
     def test_non_santa_catarina_station_is_ignored(self):
         sample = """REGIAO: S
 UF: PR
