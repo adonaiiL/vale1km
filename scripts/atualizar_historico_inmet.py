@@ -480,9 +480,34 @@ def main() -> int:
     import tempfile
     with tempfile.TemporaryDirectory(prefix="vale1km-inmet-") as temp:
         temp_dir = Path(temp)
+        # Antes da importação longa, valide o parser em 2018 quando esse ano
+        # fizer parte do intervalo. É um ano com cobertura automática ampla e
+        # evita baixar todos os ZIPs caso a identificação regional esteja quebrada.
+        validation_year = 2018 if args.start_year <= 2018 <= end_year else None
+        validation_data: dict[str, dict[str, Any]] | None = None
+        if validation_year is not None:
+            validation_archive = download_archive(
+                validation_year, temp_dir / f"{validation_year}.zip"
+            )
+            validation_data = process_year(validation_year, validation_archive, output)
+            if not validation_data:
+                raise RuntimeError(
+                    f"Pré-validação do INMET falhou em {validation_year}: "
+                    "nenhuma estação regional foi reconhecida. "
+                    "A importação completa foi interrompida antes de baixar os demais anos."
+                )
+            print(
+                f"Pré-validação aprovada: {len(validation_data)} estações regionais "
+                f"reconhecidas em {validation_year}.",
+                flush=True,
+            )
+
         for year in range(args.start_year, end_year + 1):
-            archive = download_archive(year, temp_dir / f"{year}.zip")
-            year_data = process_year(year, archive, output)
+            if year == validation_year and validation_data is not None:
+                year_data = validation_data
+            else:
+                archive = download_archive(year, temp_dir / f"{year}.zip")
+                year_data = process_year(year, archive, output)
             years_checked.add(year)
             if not year_data:
                 years_without_regional_series.add(year)
