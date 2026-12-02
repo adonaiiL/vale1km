@@ -1,4 +1,5 @@
 name: Vale1Km - atualizar site sem recalcular WRF
+# [ui] Publicações de interface preservam os mapas existentes e não executam o WRF.
 
 on:
   push:
