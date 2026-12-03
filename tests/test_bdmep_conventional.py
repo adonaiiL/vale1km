@@ -52,6 +52,7 @@ class BdmepConventionalTests(unittest.TestCase):
             manifest = merge_manifest(parsed, years, root / "manifest.json")
             self.assertEqual(manifest["stations"][0]["id"], "83872")
             self.assertEqual(manifest["stations"][0]["network"], "convencional")
+            self.assertEqual(manifest["years_included"], [2020])
 
     def test_bitmap_encodes_days_of_year(self):
         bitmap = day_bitmap(["2020-01-01", "2020-01-03", "2020-12-31"], 2020)

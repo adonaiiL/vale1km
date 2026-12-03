@@ -210,6 +210,9 @@ def merge_manifest(parsed: dict[str, Any], years: dict[str, Any], path: Path) ->
     station.setdefault("years", {}).update(years)
     manifest["stations"] = sorted(manifest["stations"], key=lambda item: (item.get("name", ""), item["id"]))
     manifest["station_count"] = len(manifest["stations"])
+    manifest["years_included"] = sorted({
+        int(year) for item in manifest["stations"] for year in item.get("years", {})
+    })
     manifest["generated_at_utc"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     manifest["status"] = "ready"
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "${SOURCE_PATH}" == data/importacoes/bdmep/*.csv ]] || { echo "O CSV deve estar em data/importacoes/bdmep/."; exit 2; }
+          [[ "${SOURCE_PATH}" =~ ^data/importacoes/bdmep/[A-Za-z0-9._-]+\.csv$ ]] || { echo "O CSV deve ter nome simples e estar em data/importacoes/bdmep/."; exit 2; }
           test -f "${SOURCE_PATH}" || { echo "Arquivo não encontrado: ${SOURCE_PATH}. Envie o CSV BDMEP ao repositório antes de executar este workflow."; exit 2; }
 
       - name: Configurar Python
