@@ -44,7 +44,19 @@
     variableSelect.innerHTML = '<option value="">Selecione uma estação no mapa</option>';
     variableSelect.disabled = true;
     stationInfo.innerHTML = "<strong>Nenhuma estação selecionada.</strong> " + escapeHtml(message || "Escolha um marcador no mapa para consultar as observações.");
-    setEmptyChart("Selecione uma estação no mapa para visualizar as observações horárias.");
+    setEmptyChart("Selecione uma estação no mapa para visualizar as observações disponíveis.");
+  }
+
+  function entryHasDate(entry, dateValue) {
+    if (Array.isArray(entry.days)) return entry.days.includes(dateValue);
+    const bitmap = entry.day_bitmap;
+    if (typeof bitmap !== "string" || !/^[0-9a-f]{92}$/i.test(bitmap)) return false;
+    const parts = dateValue.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((part) => !Number.isInteger(part))) return false;
+    const dayIndex = Math.floor((Date.UTC(parts[0], parts[1] - 1, parts[2]) - Date.UTC(parts[0], 0, 1)) / 86400000);
+    if (dayIndex < 0 || dayIndex > 365) return false;
+    const nibble = Number.parseInt(bitmap[Math.floor(dayIndex / 4)], 16);
+    return Boolean(nibble & (1 << (3 - (dayIndex % 4))));
   }
 
   function availableEntries(dateValue) {
@@ -52,7 +64,7 @@
     const year = dateValue.slice(0, 4);
     return manifest.stations.flatMap((station) => {
       const entry = station.years && station.years[year];
-      if (!entry || !Array.isArray(entry.days) || !entry.days.includes(dateValue)) return [];
+      if (!entry || !entryHasDate(entry, dateValue)) return [];
       if (!Number.isFinite(Number(entry.lat)) || !Number.isFinite(Number(entry.lon))) return [];
       return [{ station, entry, year }];
     });
@@ -64,26 +76,30 @@
     const entries = availableEntries(dateInput.value);
     for (const item of entries) {
       const { station, entry, year } = item;
+      const daily = entry.frequency === "daily";
       const marker = L.circleMarker([Number(entry.lat), Number(entry.lon)], {
         radius: 7,
-        color: "#125b8d",
+        color: daily ? "#9a6a12" : "#125b8d",
         weight: 2,
-        fillColor: "#58b8ff",
+        fillColor: daily ? "#efbd63" : "#58b8ff",
         fillOpacity: 0.9
       });
       marker.bindPopup(
         "<b>" + escapeHtml(entry.name || station.name) + "</b>" +
         "<br>Código INMET: " + escapeHtml(station.id) +
+        "<br>Rede: " + (station.network === "convencional" ? "convencional (BDMEP)" : "automática") +
+        "<br>Resolução: " + (daily ? "diária" : "horária (UTC)") +
+        (entry.status || station.status ? "<br>Situação: " + escapeHtml(entry.status || station.status) : "") +
         "<br>Altitude: " + (entry.altitude_m === null || entry.altitude_m === undefined ? "não informada" : escapeHtml(entry.altitude_m + " m")) +
         "<br>Registros no ano: " + Number(entry.record_count || 0).toLocaleString("pt-BR")
       );
       marker.on("click", () => loadStation(item));
       marker.addTo(markers);
     }
-    setStatus(entries.length.toLocaleString("pt-BR") + " estação(ões) com observações em " + dateInput.value + " (UTC). Selecione um marcador para abrir os dados.");
+    setStatus(entries.length.toLocaleString("pt-BR") + " estação(ões) com observações em " + dateInput.value + ". Marcadores azuis: automáticas; dourados: convencionais.");
   }
 
-  async function fetchCompressedJson(relativePath) {
+  async function fetchCompressedJson(relativePath, entry, stationId) {
     if (!relativePath || relativePath.includes("..") || relativePath.startsWith("/")) {
       throw new Error("Caminho de dados inválido no catálogo.");
     }
@@ -96,6 +112,29 @@
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
     const decoded = await new Response(stream).text();
+    if (entry && entry.format === "csv-gzip") {
+      const lines = decoded.trimEnd().split(/\\r?\\n/);
+      if (lines.length < 2) throw new Error("Arquivo diário BDMEP vazio ou inválido.");
+      const header = lines[0].split(";");
+      if (header[0] !== "date") throw new Error("Cabeçalho inesperado no arquivo diário BDMEP.");
+      const variables = Array.isArray(entry.variables) ? entry.variables : [];
+      const indexes = variables.map((variable) => header.indexOf(variable.id));
+      if (!variables.length || indexes.some((index) => index < 1)) throw new Error("As variáveis do catálogo não correspondem ao CSV diário.");
+      const records = [];
+      for (const line of lines.slice(1)) {
+        if (!line) continue;
+        const cells = line.split(";");
+        const milliseconds = Date.parse((cells[0] || "") + "T12:00:00Z");
+        if (!Number.isFinite(milliseconds)) continue;
+        records.push([Math.floor(milliseconds / 1000), ...indexes.map((index) => {
+          const raw = cells[index];
+          if (raw === undefined || raw.trim() === "") return null;
+          const value = Number(raw);
+          return Number.isFinite(value) ? value : null;
+        })]);
+      }
+      return { schema_version: 1, station_id: stationId, variables, records, frequency: "daily" };
+    }
     return JSON.parse(decoded);
   }
 
@@ -106,14 +145,19 @@
     activeSeries = null;
     variableSelect.disabled = true;
     variableSelect.innerHTML = '<option value="">Carregando variáveis…</option>';
+    const daily = entry.frequency === "daily";
+    const first = entry.first_date || entry.first_utc || "—";
+    const last = entry.last_date || entry.last_utc || "—";
     stationInfo.innerHTML = "<strong>" + escapeHtml(entry.name || station.name) + "</strong><br>Código INMET: " +
-      escapeHtml(station.id) + "<br>Período do arquivo: " + escapeHtml(entry.first_utc || "—") + " a " +
-      escapeHtml(entry.last_utc || "—") + "<br>Resolução: horária (UTC)";
+      escapeHtml(station.id) + "<br>Período com observações: " + escapeHtml(first) + " a " +
+      escapeHtml(last) + "<br>Resolução: " + (daily ? "diária (sem horário)" : "horária (UTC)") +
+      (entry.status || station.status ? "<br>Situação: " + escapeHtml(entry.status || station.status) : "") +
+      (entry.source ? "<br>Fonte: " + escapeHtml(entry.source) : "");
     setEmptyChart("Carregando as observações da estação…");
     setStatus("Carregando a série de " + (entry.name || station.name) + "…");
 
     try {
-      const document = await fetchCompressedJson(entry.file);
+      const document = await fetchCompressedJson(entry.file, entry, station.id);
       if (document.schema_version !== 1 || document.station_id !== station.id || !Array.isArray(document.records)) {
         throw new Error("A série recebida não corresponde ao catálogo desta estação.");
       }
@@ -126,6 +170,7 @@
       ).join("");
       variableSelect.disabled = variables.length === 0;
       const preferred = variables.find((variable) => variable.id === "precipitation_mm") ||
+        variables.find((variable) => variable.id === "air_temperature_mean_compensated_c") ||
         variables.find((variable) => variable.id === "air_temperature_c") || variables[0];
       if (preferred) variableSelect.value = preferred.id;
       renderSeries();
@@ -137,10 +182,10 @@
     }
   }
 
-  function dateLabel(seconds) {
-    return new Date(seconds * 1000).toLocaleString("pt-BR", {
-      dateStyle: "short", timeStyle: "short", timeZone: "UTC"
-    });
+  function dateLabel(seconds, frequency) {
+    const date = new Date(seconds * 1000);
+    if (frequency === "daily") return date.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
   }
 
   function renderSeries() {
@@ -171,14 +216,19 @@
     const max = Math.max(...values);
     const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
     summary.hidden = false;
-    summary.innerHTML = [
-      "<span><b>" + values.length.toLocaleString("pt-BR") + "</b> observações</span>",
-      "<span><b>" + min.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> mínimo</span>",
-      "<span><b>" + max.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> máximo</span>",
-      "<span><b>" + mean.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> média</span>"
-    ].join("");
+    if (activeSeries.entry.frequency === "daily") {
+      summary.innerHTML = "<span><b>" + values[0].toLocaleString("pt-BR", { maximumFractionDigits: 3 }) + " " + escapeHtml(variable.unit) + "</b> valor diário observado</span>";
+    } else {
+      summary.innerHTML = [
+        "<span><b>" + values.length.toLocaleString("pt-BR") + "</b> observações</span>",
+        "<span><b>" + min.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> mínimo</span>",
+        "<span><b>" + max.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> máximo</span>",
+        "<span><b>" + mean.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> média</span>"
+      ].join("");
+    }
+    const timeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)" : " (UTC)";
     setStatus((activeSeries.entry.name || activeSeries.station.name) + " · " + variable.label +
-      " · " + rows.length.toLocaleString("pt-BR") + " observações em " + dateInput.value + " (UTC).");
+      " · " + rows.length.toLocaleString("pt-BR") + " observação(ões) em " + dateInput.value + timeLabel + ".");
   }
 
   function drawChart(points, variable) {
@@ -217,9 +267,10 @@
     const tickCount = Math.min(5, points.length);
     for (let i = 0; i < tickCount; i++) {
       const index = tickCount === 1 ? 0 : Math.round(i * (points.length - 1) / (tickCount - 1));
-      const label = new Date(points[index].time * 1000).toLocaleTimeString("pt-BR", {
-        hour: "2-digit", minute: "2-digit", timeZone: "UTC"
-      });
+      const daily = activeSeries && activeSeries.entry.frequency === "daily";
+      const label = daily
+        ? new Date(points[index].time * 1000).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" })
+        : new Date(points[index].time * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
       svg += '<text class="axislabel" x="' + x(index) + '" y="' + (height - 18) + '" text-anchor="middle">' +
         escapeHtml(label) + "</text>";
     }
@@ -234,7 +285,7 @@
     tableEmpty.hidden = latest.length > 0;
     for (const point of latest) {
       const row = document.createElement("tr");
-      row.innerHTML = "<td>" + escapeHtml(dateLabel(point.time)) + "</td><td><b>" +
+      row.innerHTML = "<td>" + escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency)) + "</td><td><b>" +
         escapeHtml(point.value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })) +
         "</b></td><td>" + escapeHtml(variable.label + " (" + variable.unit + ")") + "</td>";
       tableBody.appendChild(row);
@@ -251,7 +302,7 @@
     let latest = "";
     for (const station of manifest.stations) {
       for (const item of Object.values(station.years || {})) {
-        const day = String(item.last_utc || "").slice(0, 10);
+        const day = String(item.last_date || item.last_utc || "").slice(0, 10);
         if (day && day > latest) latest = day;
       }
     }
@@ -290,7 +341,7 @@
       });
       variableSelect.addEventListener("change", renderSeries);
       renderMap();
-      setEmptyChart("Selecione uma estação no mapa para visualizar as observações horárias.");
+      setEmptyChart("Selecione uma estação no mapa para visualizar as observações disponíveis.");
     } catch (error) {
       dateInput.disabled = true;
       setStatus("A base histórica ainda não foi preenchida (" + error.message + "). A importação inicial pode ser iniciada no GitHub Actions.");

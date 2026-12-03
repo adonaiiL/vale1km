@@ -196,10 +196,10 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 
   <section class="panel history-panel" id="consulta-historica">
     <div class="panel-head">
-      <div><h2>Consulta histórica por data</h2><p class="sub">Selecione um dia e veja no mapa quais estações automáticas do INMET possuem observações disponíveis.</p></div>
+      <div><h2>Consulta histórica por data</h2><p class="sub">Selecione um dia e veja no mapa as estações automáticas e convencionais do INMET com observações disponíveis.</p></div>
     </div>
     <div class="history-note">
-      <strong>Banco histórico do Vale1Km:</strong> a primeira integração utiliza os arquivos horários oficiais das estações automáticas do INMET, publicados a partir de 2000. A coleta e a atualização são executadas pelo GitHub Actions; esta página apenas consulta os arquivos preparados. Os horários e a data selecionada estão em UTC.
+      <strong>Banco histórico do Vale1Km:</strong> reúne observações horárias das estações automáticas e séries diárias das convencionais do INMET. Os horários das automáticas são UTC; as datas das convencionais representam o dia civil informado pelo BDMEP, sem horário associado. A coleta e a organização são executadas pelo GitHub Actions.
     </div>
     <div class="history-sources">
       <a href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET · dados históricos</b><span>Arquivos anuais oficiais das estações automáticas, desde 2000.</span></a>
@@ -219,7 +219,7 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 
     <div class="map-layout history-map-layout">
       <div>
-        <div id="history-map" role="img" aria-label="Mapa das estações automáticas do INMET com dados na data selecionada"></div>
+        <div id="history-map" role="img" aria-label="Mapa das estações automáticas e convencionais do INMET com dados na data selecionada"></div>
         <p id="history-map-fallback" class="callout" hidden>O mapa não carregou. A consulta continua disponível após a correção do carregamento cartográfico.</p>
       </div>
       <div class="map-side">
@@ -233,14 +233,14 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
     <div class="history-summary" id="hist-summary" hidden></div>
     <div class="history-chart-wrap">
       <svg id="hist-chart" viewBox="0 0 1000 340" role="img" aria-label="Gráfico das observações da estação selecionada" hidden></svg>
-      <div id="hist-chart-empty" class="empty">Selecione uma data e uma estação no mapa para visualizar a série horária.</div>
+      <div id="hist-chart-empty" class="empty">Selecione uma data e uma estação no mapa para visualizar as observações disponíveis.</div>
     </div>
-    <p class="history-footnote" id="hist-footnote">Os dados do INMET são armazenados em UTC, sem deslocamento de fuso. Valores ausentes não são preenchidos nem interpolados. A cobertura varia entre estações e anos.</p>
+    <p class="history-footnote" id="hist-footnote">As observações horárias das estações automáticas são armazenadas em UTC. Nas estações convencionais, a data é diária e não representa um horário de observação. Valores ausentes permanecem ausentes; não são convertidos em zero nem interpolados. A cobertura varia entre estações, variáveis e anos.</p>
     <div class="table-wrap history-table-wrap">
-      <table><thead><tr><th>Data / hora (UTC)</th><th>Valor</th><th>Variável / unidade</th></tr></thead><tbody id="hist-rows"></tbody></table>
+      <table><thead><tr><th>Data / hora</th><th>Valor</th><th>Variável / unidade</th></tr></thead><tbody id="hist-rows"></tbody></table>
       <div id="hist-table-empty" class="empty">Nenhuma observação selecionada.</div>
     </div>
-    <p class="history-provider-note">A primeira versão integra apenas as estações automáticas do INMET que possuem coordenadas dentro da janela regional e registros no ZIP anual. Séries convencionais, estações fluviométricas da ANA e redes EPAGRI/CIRAM serão incorporadas separadamente depois da validação do acesso e da estrutura de cada fonte.</p>
+    <p class="history-provider-note">O acervo integra estações automáticas do INMET dentro da janela regional e séries diárias convencionais obtidas no BDMEP. A primeira estação convencional incorporada é Indaial (OMM 83872), com metadados de 13/10/1970 a 30/03/2018; o arquivo contém observações válidas a partir de 14/12/1970. Séries adicionais serão incorporadas após a validação de cada arquivo.</p>
     <p class="history-provider-note">A base ainda não foi coletada? <a href="https://github.com/adonaiiL/vale1km/actions/workflows/atualizar-historico-inmet.yml" target="_blank" rel="noopener">Abra o workflow de coleta no GitHub Actions</a> e execute a importação inicial com os valores padrão (2000 até o ano atual).</p>
   </section>
   <section class="panel">
@@ -344,13 +344,13 @@ const rain=[
 ["Doutor Pedrinho (pluviômetro horário)","02649017","1981–1985","Estudo JICA — registros horários de precipitação"]
 ];
 const weather=[
-["Indaial (INMET, estação convencional)","OMM 83872","14/10/1970– (fim não indicado)","Catálogo histórico da estação INMET; início de operação em 14 de outubro de 1970."],
-["Blumenau (CEOPS)","Código não confirmado na fonte","1992–2014","Plano de Manejo do Parque Morro Azul cita dados da estação do CEOPS nesse intervalo."]
+["Indaial (INMET, estação convencional)","OMM 83872","13/10/1970–30/03/2018 (BDMEP)","INMET BDMEP — CSV diário recebido; estação desativada.",-26.91361111,-49.26805554,"Altitude: 72,28 m. A primeira observação válida do arquivo é de 14/12/1970."],
+["Blumenau (CEOPS)","Código não confirmado na fonte","1992–2014","Plano de Manejo do Parque Morro Azul cita dados da estação do CEOPS nesse intervalo.",null,null,"Código e coordenadas ainda não confirmados."]
 ];
 const stations=[];
 hydro.forEach(function(r){stations.push({name:r[0],kind:"fluviométrica",code:r[2],river:r[1],period:r[3],lat:r[5],lon:r[6],source:"Plano da Bacia do Itajaí — Tabela A1.2",detail:(r[4]===null?"Área de drenagem não indicada. ":"Área de drenagem: "+r[4].toLocaleString("pt-BR")+" km². ")+"Medição de descarga indicada no inventário: "+(r[7]?"sim":"não")+". A indicação é histórica."});});
 rain.forEach(function(r){stations.push({name:r[0],kind:"pluviométrica",code:r[1],river:"—",period:r[2],lat:null,lon:null,source:r[3],detail:"Período de dados considerado no estudo; não implica série completa ou funcionamento ininterrupto."});});
-weather.forEach(function(r){stations.push({name:r[0],kind:"meteorológica",code:r[1],river:"—",period:r[2],lat:null,lon:null,source:r[3],detail:"Referência histórica encontrada em publicação técnica/acadêmica; confirmar metadados e arquivos originais antes de usar em análises."});});
+weather.forEach(function(r){stations.push({name:r[0],kind:"meteorológica",code:r[1],river:"—",period:r[2],lat:r[4],lon:r[5],source:r[3],detail:r[6]||"Referência histórica encontrada em publicação técnica/acadêmica; confirmar metadados e arquivos originais antes de usar em análises."});});
 const search=document.getElementById("search");
 const kind=document.getElementById("kind");
 const rows=document.getElementById("station-rows");
@@ -383,7 +383,7 @@ function render(){
  if(map&&markerLayer){
   markerLayer.clearLayers();
   list.forEach(function(s){
-   if(s.kind!=="fluviométrica"||!Number.isFinite(s.lat)||!Number.isFinite(s.lon))return;
+   if(!Number.isFinite(s.lat)||!Number.isFinite(s.lon))return;
    const marker=L.circleMarker([s.lat,s.lon],{radius:6,color:colors[s.kind],weight:2,fillColor:colors[s.kind],fillOpacity:.85});
    marker.bindPopup("<b>"+esc(s.name)+"</b>"+esc(s.river)+"<br>Código: "+esc(s.code)+"<br>Período: "+esc(s.period)+"<br>"+esc(s.source));
    marker.addTo(markerLayer);
