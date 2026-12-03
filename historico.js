@@ -113,7 +113,7 @@
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
     const decoded = await new Response(stream).text();
     if (entry && entry.format === "csv-gzip") {
-      const lines = decoded.trimEnd().split(/\\r?\\n/);
+      const lines = decoded.trimEnd().split(/\r?\n/);
       if (lines.length < 2) throw new Error("Arquivo diário BDMEP vazio ou inválido.");
       const header = lines[0].split(";");
       if (header[0] !== "date") throw new Error("Cabeçalho inesperado no arquivo diário BDMEP.");
@@ -205,7 +205,8 @@
 
     if (!rows.length) {
       setEmptyChart("Não há valores válidos dessa variável nesta data. Isso pode representar falha de observação ou ausência de medição.");
-      setStatus((activeSeries.entry.name || activeSeries.station.name) + " · " + variable.label + " · sem valores válidos em " + dateInput.value + " (UTC).");
+      const noValueTimeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)." : " (UTC).";
+      setStatus((activeSeries.entry.name || activeSeries.station.name) + " · " + variable.label + " · sem valores válidos em " + dateInput.value + noValueTimeLabel);
       return;
     }
 
@@ -261,7 +262,7 @@
     if (points.length <= 120) {
       points.forEach((point, index) => {
         svg += '<circle class="seriesdot" cx="' + x(index) + '" cy="' + y(point.value) + '" r="3"><title>' +
-          escapeHtml(dateLabel(point.time) + ": " + point.value + " " + variable.unit) + "</title></circle>";
+          escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency) + ": " + point.value + " " + variable.unit) + "</title></circle>";
       });
     }
     const tickCount = Math.min(5, points.length);
