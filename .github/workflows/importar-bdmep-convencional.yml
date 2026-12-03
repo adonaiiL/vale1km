@@ -1,6 +1,10 @@
-name: Importar estação convencional do INMET (BDMEP)
+name: Importar estações convencionais do INMET (BDMEP)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/importacoes/bdmep/*.csv'
   workflow_dispatch:
     inputs:
       source_path:
@@ -18,8 +22,9 @@ concurrency:
 
 jobs:
   importar:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[bdmep-import]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v4
@@ -27,29 +32,50 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Validar arquivo de origem
+      - name: Descobrir e validar CSVs de entrada
+        id: arquivos
         env:
-          SOURCE_PATH: ${{ inputs.source_path }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SOURCE_PATH: ${{ inputs.source_path }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          [[ "${SOURCE_PATH}" =~ ^data/importacoes/bdmep/[A-Za-z0-9._-]+\.csv$ ]] || { echo "O CSV deve ter nome simples e estar em data/importacoes/bdmep/."; exit 2; }
-          test -f "${SOURCE_PATH}" || { echo "Arquivo não encontrado: ${SOURCE_PATH}. Envie o CSV BDMEP ao repositório antes de executar este workflow."; exit 2; }
+          if [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            files=("${INPUT_SOURCE_PATH}")
+          else
+            mapfile -t files < <(find data/importacoes/bdmep -maxdepth 1 -type f -name '*.csv' -print | sort)
+          fi
+          if [[ "${#files[@]}" -eq 0 ]]; then
+            echo "Nenhum CSV BDMEP encontrado em data/importacoes/bdmep/."
+            exit 1
+          fi
+          for source in "${files[@]}"; do
+            [[ "${source}" =~ ^data/importacoes/bdmep/[A-Za-z0-9._-]+\.csv$ ]] || {
+              echo "Caminho de entrada inválido: ${source}" >&2
+              exit 2
+            }
+            test -f "${source}" || {
+              echo "Arquivo não encontrado: ${source}" >&2
+              exit 2
+            }
+          done
+          printf '%s\n' "${files[@]}" > /tmp/bdmep-files.txt
+          printf 'Arquivos BDMEP validados: %s\n' "${#files[@]}"
 
       - name: Configurar Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Processar série diária e atualizar catálogo
-        env:
-          SOURCE_PATH: ${{ inputs.source_path }}
-        run: python scripts/importar_bdmep_convencional.py --csv "${SOURCE_PATH}" --output data/historico/inmet
-
-      - name: Remover CSV de entrada do diretório de trabalho
-        env:
-          SOURCE_PATH: ${{ inputs.source_path }}
-        run: rm "${SOURCE_PATH}"
+      - name: Processar todas as estações enviadas
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          while IFS= read -r source; do
+            echo "Importando ${source}..."
+            python scripts/importar_bdmep_convencional.py --csv "${source}" --output data/historico/inmet
+            rm -- "${source}"
+          done < /tmp/bdmep-files.txt
 
       - name: Publicar somente o acervo histórico
         shell: bash
@@ -57,13 +83,13 @@ jobs:
           set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- data/historico/inmet "${{ inputs.source_path }}"
+          git add -A -- data/historico/inmet data/importacoes/bdmep
           if git diff --cached --quiet; then
-            echo "Nenhuma alteração no acervo."
+            echo "Nenhuma alteração no acervo histórico."
             exit 0
           fi
           git diff --cached --stat
-          git commit -m "[ui] [historico] integrar estação convencional INMET BDMEP"
+          git commit -m "[ui] [bdmep-import] integrar séries convencionais do INMET"
           git fetch origin main
           git rebase origin/main
           git push origin HEAD:main
