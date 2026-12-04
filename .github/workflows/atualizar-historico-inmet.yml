@@ -1,7 +1,7 @@
 name: Atualizar acervo histórico do INMET
 
 on:
-  # Atualização mensal apenas do ano corrente; o histórico completo é feito
+  # Atualização mensal apenas do ano corrente; o histórico completo estadual é feito
   # pela execução manual, para não baixar dezenas de arquivos grandes todo mês.
   schedule:
     - cron: '17 8 1 * *'
@@ -74,7 +74,7 @@ jobs:
             --end-year "${{ steps.periodo.outputs.end_year }}" \
             --output data/historico/inmet
 
-      - name: Versionar somente a base regional processada
+      - name: Versionar somente a base estadual processada
         id: commit
         shell: bash
         run: |

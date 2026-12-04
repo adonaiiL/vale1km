@@ -58,20 +58,45 @@ DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm);TEMPERATURA DO AR - BULBO SECO
         self.assertEqual(parsed["records"][stamp]["air_temperature_c"], 23.5)
         self.assertEqual(parsed["records"][stamp]["wind_speed_ms"], 1.8)
 
-    def test_station_outside_regional_window_is_ignored_and_reason_recorded(self):
+    def test_stations_from_different_regions_of_sc_are_included(self):
+        stations = [
+            ("FLORIANOPOLIS", "A806", -27.60, -48.55),
+            ("CHAPECO", "A848", -27.10, -52.60),
+            ("MAFRA", "A860", -26.12, -49.80),
+            ("ARARANGUA", "A867", -28.95, -49.49),
+        ]
+        for name, code, lat, lon in stations:
+            with self.subTest(station=name):
+                sample = f"""REGIAO: S
+UF: SC
+ESTACAO: {name}
+CODIGO (WMO): {code}
+LATITUDE: {lat}
+LONGITUDE: {lon}
+ALTITUDE: 5
+DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
+2026/10/31;2300;1.0
+"""
+                parsed = parse_station_csv(sample, f"INMET_S_SC_{code}_{name}.CSV")
+                self.assertIsNotNone(parsed)
+                assert parsed is not None
+                self.assertEqual(parsed["uf"], "SC")
+                self.assertEqual(parsed["id"], code)
+
+    def test_impossible_coordinates_are_rejected(self):
         sample = """REGIAO: S
 UF: SC
-ESTACAO: FLORIANOPOLIS
-CODIGO (WMO): A806
-LATITUDE: -27.60
+ESTACAO: ESTACAO INVALIDA
+CODIGO (WMO): A899
+LATITUDE: -127.60
 LONGITUDE: -48.55
 ALTITUDE: 5
 DATA;HORA UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm)
 2026/10/31;2300;1.0
 """
         diagnostics = Counter()
-        self.assertIsNone(parse_station_csv(sample, "INMET_S_SC_A806_FLORIANOPOLIS.CSV", diagnostics))
-        self.assertEqual(diagnostics["outside_regional_window"], 1)
+        self.assertIsNone(parse_station_csv(sample, "INMET_S_SC_A899_INVALIDA.CSV", diagnostics))
+        self.assertEqual(diagnostics["coordinates_invalid"], 1)
 
     def test_uf_is_fallback_to_official_filename_when_metadata_is_missing(self):
         sample = """REGIAO: S

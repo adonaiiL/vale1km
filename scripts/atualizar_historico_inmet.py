@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Baixa e compacta séries horárias automáticas do INMET para a região do Vale do Itajaí.
+"""Baixa e compacta séries horárias automáticas de todas as estações do INMET em Santa Catarina.
 
+A UF é confirmada pelos metadados e/ou pelo nome oficial do CSV. Coordenadas
+são validadas numericamente, sem restringir a coleta a uma região do estado.
 O download ocorre somente quando este script é executado pelo GitHub Actions.
-Os ZIPs brutos ficam no runner; apenas séries regionais normalizadas são versionadas.
+Os ZIPs brutos ficam no runner; apenas séries normalizadas de SC são versionadas.
 """
 from __future__ import annotations
 
@@ -25,15 +27,6 @@ from typing import Any
 SOURCE_URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{year}.zip"
 MIN_YEAR = 2000
 MAX_YEAR = datetime.now(timezone.utc).year
-
-# Janela regional ampla para a bacia do Itajaí e áreas imediatamente próximas.
-# É um filtro retangular de coleta, não uma delimitação hidrográfica oficial.
-REGION_BOUNDS = {
-    "south": -28.20,
-    "north": -26.10,
-    "west": -50.60,
-    "east": -48.60,
-}
 
 VARIABLES: list[dict[str, Any]] = [
     {"id": "precipitation_mm", "label": "Precipitação", "unit": "mm", "match": ["PRECIPITACAO TOTAL HORARIO"]},
@@ -103,11 +96,9 @@ def parse_hour(value: str) -> tuple[int, int] | None:
     return hour, minute
 
 
-def inside_region(lat: float, lon: float) -> bool:
-    return (
-        REGION_BOUNDS["south"] <= lat <= REGION_BOUNDS["north"]
-        and REGION_BOUNDS["west"] <= lon <= REGION_BOUNDS["east"]
-    )
+def valid_coordinates(lat: float, lon: float) -> bool:
+    """Reject impossible geographic coordinates without excluding any part of SC."""
+    return -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0
 
 
 def normalize_uf(value: str | None) -> str | None:
@@ -185,8 +176,8 @@ def parse_station_csv(
     lon = parse_number(metadata.get("LONGITUDE"))
     if lat is None or lon is None:
         return reject("coordinates_missing")
-    if not inside_region(lat, lon):
-        return reject("outside_regional_window")
+    if not valid_coordinates(lat, lon):
+        return reject("coordinates_invalid")
 
     code = (
         metadata.get("CODIGO (WMO)")
@@ -361,9 +352,11 @@ def load_manifest(path: Path) -> dict[str, Any]:
             "source_url": "https://portal.inmet.gov.br/dadoshistoricos",
             "timezone": "UTC",
             "region": {
-                "name": "Janela regional do Vale do Itajaí e entorno",
-                "bounds": REGION_BOUNDS,
-                "is_official_watershed_boundary": False,
+                "name": "Santa Catarina — cobertura estadual",
+                "state": "SC",
+                "coverage": "statewide",
+                "filter": "UF=SC nos metadados ou no nome oficial do CSV; coordenadas geográficas válidas",
+                "is_official_boundary": False,
             },
             "stations": [],
         }
@@ -403,7 +396,7 @@ def process_year(year: int, archive: Path, output: Path) -> dict[str, dict[str, 
     summary = ", ".join(f"{key}={value}" for key, value in sorted(diagnostics.items()))
     print(
         f"{year}: {len(csv_files)} CSVs analisados; "
-        f"{len(grouped)} estações regionais reconhecidas. Diagnóstico: {summary or 'sem arquivos CSV'}",
+        f"{len(grouped)} estações de SC reconhecidas. Diagnóstico: {summary or 'sem arquivos CSV'}",
         flush=True,
     )
 
@@ -456,7 +449,7 @@ def process_year(year: int, archive: Path, output: Path) -> dict[str, dict[str, 
         }
         print(f"{year} · {station_id} {station['name']}: {len(records):,} observações", flush=True)
     if not year_entries:
-        print(f"Aviso: nenhum CSV de SC dentro da janela regional teve observações válidas em {year}.")
+        print(f"Aviso: nenhum CSV de SC teve observações válidas em {year}.")
     return year_entries
 
 
@@ -476,7 +469,9 @@ def main() -> int:
     manifest_path = output / "manifest.json"
     manifest = load_manifest(manifest_path)
     indexed = {item["id"]: item for item in manifest["stations"] if isinstance(item, dict) and item.get("id")}
-    years_without_regional_series = set(manifest.get("years_without_regional_series", []))
+    years_without_sc_series = set(
+        manifest.get("years_without_sc_series", manifest.get("years_without_regional_series", []))
+    )
     years_checked = set(manifest.get("years_checked", []))
 
     import tempfile
@@ -484,7 +479,7 @@ def main() -> int:
         temp_dir = Path(temp)
         # Antes da importação longa, valide o parser em 2018 quando esse ano
         # fizer parte do intervalo. É um ano com cobertura automática ampla e
-        # evita baixar todos os ZIPs caso a identificação regional esteja quebrada.
+        # evita baixar todos os ZIPs caso a identificação da UF esteja quebrada.
         validation_year = 2018 if args.start_year <= 2018 <= end_year else None
         validation_data: dict[str, dict[str, Any]] | None = None
         if validation_year is not None:
@@ -495,7 +490,7 @@ def main() -> int:
             if not validation_data:
                 raise RuntimeError(
                     f"Pré-validação do INMET falhou em {validation_year}: "
-                    "nenhuma estação regional foi reconhecida. "
+                    "nenhuma estação de SC foi reconhecida. "
                     "A importação completa foi interrompida antes de baixar os demais anos."
                 )
             print(
@@ -512,9 +507,9 @@ def main() -> int:
                 year_data = process_year(year, archive, output)
             years_checked.add(year)
             if not year_data:
-                years_without_regional_series.add(year)
+                years_without_sc_series.add(year)
             else:
-                years_without_regional_series.discard(year)
+                years_without_sc_series.discard(year)
             for station_id, year_entry in year_data.items():
                 item = indexed.setdefault(station_id, {
                     "id": station_id,
@@ -528,10 +523,19 @@ def main() -> int:
 
     if not indexed:
         raise RuntimeError(
-            "Nenhuma estação regional foi reconhecida em todo o intervalo. "
+            "Nenhuma estação de SC foi reconhecida em todo o intervalo. "
             "A coleta foi interrompida para não publicar um catálogo vazio; "
             "consulte os diagnósticos por ano acima."
         )
+    manifest["region"] = {
+        "name": "Santa Catarina — cobertura estadual",
+        "state": "SC",
+        "coverage": "statewide",
+        "filter": "UF=SC nos metadados ou no nome oficial do CSV; coordenadas geográficas válidas",
+        "is_official_boundary": False,
+    }
+    manifest["years_without_sc_series"] = sorted(years_without_sc_series)
+    manifest.pop("years_without_regional_series", None)
     manifest["stations"] = sorted(indexed.values(), key=lambda item: (item.get("name", ""), item["id"]))
     manifest["status"] = "ready"
     manifest["years_checked"] = sorted(years_checked)
