@@ -494,7 +494,7 @@ def main() -> int:
                     "A importação completa foi interrompida antes de baixar os demais anos."
                 )
             print(
-                f"Pré-validação aprovada: {len(validation_data)} estações regionais "
+                f"Pré-validação aprovada: {len(validation_data)} estações de SC "
                 f"reconhecidas em {validation_year}.",
                 flush=True,
             )
@@ -539,7 +539,6 @@ def main() -> int:
     manifest["stations"] = sorted(indexed.values(), key=lambda item: (item.get("name", ""), item["id"]))
     manifest["status"] = "ready"
     manifest["years_checked"] = sorted(years_checked)
-    manifest["years_without_regional_series"] = sorted(years_without_regional_series)
     manifest["generated_at_utc"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     manifest["years_included"] = sorted({
         int(year) for station in manifest["stations"] for year in station.get("years", {})
