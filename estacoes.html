@@ -116,6 +116,18 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 .history-download a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 14px;border:1px solid #3984bc;border-radius:8px;background:#1c5d91;color:#fff;text-decoration:none;font-weight:750;font-size:12px}
 .history-download span{grid-column:1/-1;color:var(--muted);font-size:10px}
 .history-provider-note{font-size:10px;line-height:1.45;color:var(--muted);margin:6px 0 11px}
+.inventory-panel{padding:14px 16px}
+.inventory-details>summary{list-style:none}
+.inventory-details>summary::-webkit-details-marker{display:none}
+.inventory-summary{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:38px;outline-offset:5px}
+.inventory-heading{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.inventory-heading strong{font-size:17px;letter-spacing:-.2px;color:var(--text)}
+.inventory-heading small{font-size:12px;line-height:1.4;color:var(--muted)}
+.inventory-summary::after{content:"+";display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:50%;color:var(--accent);font-size:21px;font-weight:500}
+.inventory-details[open]>.inventory-summary::after{content:"−"}
+.inventory-body{padding-top:13px;margin-top:12px;border-top:1px solid var(--line)}
+@media(max-width:560px){.inventory-summary{gap:8px}.inventory-summary::after{width:28px;height:28px;flex-basis:28px}.inventory-heading small{max-width:100%}}
+
 @media(max-width:560px){.topbar{flex-wrap:wrap}.topbar nav{margin-left:auto}.history-download{grid-template-columns:1fr}.history-download a{width:100%}}
 
 
@@ -178,8 +190,13 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
     </div>
   </section>
 
-  <section class="panel">
-    <div class="panel-head"><div><h2>Inventário de estações</h2><p class="sub">Postos históricos ANA/DNAEE, séries pluviométricas de estudos publicados e estações meteorológicas identificadas.</p></div><span class="count" id="result-count">Carregando…</span></div>
+  <section class="panel inventory-panel" id="inventario-estacoes">
+    <details class="inventory-details">
+      <summary class="inventory-summary">
+        <span class="inventory-heading"><strong>Inventário de estações</strong><small>Postos históricos ANA/DNAEE, séries pluviométricas de estudos publicados e estações meteorológicas identificadas.</small></span>
+        <span class="count" id="result-count">Carregando…</span>
+      </summary>
+      <div class="inventory-body">
     <div class="filters">
       <input id="search" type="search" placeholder="Pesquisar estação, município, rio, código ou período…" aria-label="Pesquisar estações">
       <select id="kind" aria-label="Filtrar por tipo de estação">
@@ -191,6 +208,8 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
       <table><thead><tr><th>Estação / código</th><th>Tipo</th><th>Rio / referência</th><th>Período documentado</th><th>Detalhes</th></tr></thead><tbody id="station-rows"></tbody></table>
       <div id="no-results" class="empty" hidden>Nenhuma estação encontrada para esses filtros.</div>
     </div>
+      </div>
+    </details>
   </section>
 
 

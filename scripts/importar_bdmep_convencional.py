@@ -27,8 +27,10 @@ VARIABLES: list[dict[str, Any]] = [
     {"id": "wind_speed_mean_ms", "label": "Velocidade média diária do vento", "unit": "m/s", "match": "VENTO VELOCIDADE MEDIA DIARIA"},
 ]
 
-# Filtro geográfico amplo usado pelo acervo regional, não uma delimitação oficial da bacia.
-REGION_BOUNDS = {"south": -28.20, "north": -26.10, "west": -50.60, "east": -48.60}
+# Envelope amplo de validação para as estações catarinenses.
+# Não representa o limite político oficial de SC; os CSVs devem ser solicitados
+# no BDMEP com o filtro de localidade/UF Santa Catarina.
+SC_BOUNDS = {"south": -29.55, "north": -25.85, "west": -54.05, "east": -48.15}
 
 
 def normalize(value: str) -> str:
@@ -114,8 +116,11 @@ def parse_bdmep_csv(content: str) -> dict[str, Any]:
     first, last = parse_date(metadata.get("DATAINICIAL", "")), parse_date(metadata.get("DATAFINAL", ""))
     if lat is None or lon is None:
         raise ValueError("Latitude/longitude ausentes ou inválidas no cabeçalho BDMEP.")
-    if not (REGION_BOUNDS["south"] <= lat <= REGION_BOUNDS["north"] and REGION_BOUNDS["west"] <= lon <= REGION_BOUNDS["east"]):
-        raise ValueError(f"Estação {code} fora da janela regional do Vale do Itajaí ({lat}, {lon}).")
+    if not (SC_BOUNDS["south"] <= lat <= SC_BOUNDS["north"] and SC_BOUNDS["west"] <= lon <= SC_BOUNDS["east"]):
+        raise ValueError(
+            f"Estação {code} fora do envelope de coordenadas de Santa Catarina "
+            f"({lat}, {lon}). Confira se o CSV foi solicitado para a UF correta."
+        )
 
     records: dict[str, dict[str, float | None]] = {}
     for row in csv.reader(io.StringIO("\n".join(lines[header_index + 1:])), delimiter=";"):

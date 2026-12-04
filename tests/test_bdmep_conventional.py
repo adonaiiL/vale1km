@@ -63,9 +63,21 @@ class BdmepConventionalTests(unittest.TestCase):
         self.assertTrue(has(2))
         self.assertTrue(has(365))
 
-    def test_rejects_station_outside_regional_window(self):
-        sample = SAMPLE.replace("-26,91361111", "-23,5").replace("-49,26805554", "-46,6")
-        with self.assertRaisesRegex(ValueError, "fora da janela regional"):
+    def test_accepts_station_in_western_santa_catarina_outside_vale(self):
+        sample = SAMPLE.replace("-26,91361111", "-27,10000000").replace("-49,26805554", "-52,60000000")
+        parsed = parse_bdmep_csv(sample)
+        self.assertEqual(parsed["uf"], "SC")
+        self.assertAlmostEqual(parsed["lat"], -27.1)
+        self.assertAlmostEqual(parsed["lon"], -52.6)
+
+    def test_accepts_station_in_southwestern_santa_catarina(self):
+        sample = SAMPLE.replace("-26,91361111", "-28,30000000").replace("-49,26805554", "-49,90000000")
+        parsed = parse_bdmep_csv(sample)
+        self.assertEqual(parsed["id"], "83872")
+
+    def test_rejects_coordinates_outside_statewide_sc_envelope(self):
+        sample = SAMPLE.replace("-26,91361111", "-23,50000000").replace("-49,26805554", "-46,60000000")
+        with self.assertRaisesRegex(ValueError, "fora do envelope de coordenadas de Santa Catarina"):
             parse_bdmep_csv(sample)
 
 

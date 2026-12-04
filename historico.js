@@ -96,6 +96,14 @@
       marker.on("click", () => loadStation(item));
       marker.addTo(markers);
     }
+    if (entries.length === 1) {
+      map.setView([Number(entries[0].entry.lat), Number(entries[0].entry.lon)], 9);
+    } else if (entries.length > 1) {
+      map.fitBounds(
+        entries.map((item) => [Number(item.entry.lat), Number(item.entry.lon)]),
+        { padding: [20, 20], maxZoom: 8 }
+      );
+    }
     setStatus(entries.length.toLocaleString("pt-BR") + " estação(ões) com observações em " + dateInput.value + ". Marcadores azuis: automáticas; dourados: convencionais.");
   }
 
