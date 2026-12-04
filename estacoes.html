@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Acervo histórico de estações meteorológicas, pluviométricas e fluviométricas da bacia do rio Itajaí, em Santa Catarina.">
+<meta name="description" content="Inventário estadual de estações meteorológicas, pluviométricas e fluviométricas de Santa Catarina.">
 <meta name="theme-color" content="#101923">
 <title>Vale1Km | Estações do Vale do Itajaí</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -153,9 +153,9 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 </header>
 <main>
   <section class="hero">
-    <p class="eyebrow">Acervo regional · Santa Catarina</p>
+    <p class="eyebrow">Acervo estadual · Santa Catarina</p>
     <h1>Estações meteorológicas e hidrológicas</h1>
-    <p>Inventário histórico de postos pluviométricos, estações meteorológicas e estações fluviométricas da bacia do rio Itajaí. Consulte códigos, localização e períodos de observação documentados nas fontes técnicas e acadêmicas.</p>
+    <p>Inventário de estações meteorológicas, pluviométricas e fluviométricas de Santa Catarina. O acervo reúne a rede histórica da bacia do Itajaí e séries de instituições estaduais e federais, com cobertura ampliada à medida que novas estações são verificadas e incorporadas.</p>
   </section>
 
   <section class="stats" aria-label="Marcos do acervo">
@@ -177,9 +177,9 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Mapa dos postos fluviométricos históricos</h2><p class="sub">Marcadores com coordenadas publicadas no inventário da bacia. Use os filtros da tabela para localizar registros.</p></div></div>
+    <div class="panel-head"><div><h2>Mapa das estações georreferenciadas do inventário</h2><p class="sub">Postos fluviométricos, pluviométricos e meteorológicos com coordenadas verificadas. O enquadramento acompanha a extensão das estações cadastradas.</p></div></div>
     <div class="map-layout">
-      <div><div id="map" role="img" aria-label="Mapa dos postos fluviométricos históricos da bacia do rio Itajaí"></div><p id="map-fallback" class="callout" hidden>O mapa externo não carregou. A tabela e o inventário continuam disponíveis normalmente.</p></div>
+      <div><div id="map" role="img" aria-label="Mapa das estações meteorológicas, pluviométricas e fluviométricas georreferenciadas em Santa Catarina"></div><p id="map-fallback" class="callout" hidden>O mapa externo não carregou. A tabela e o inventário continuam disponíveis normalmente.</p></div>
       <div class="map-side">
         <div class="legend"><span><i class="dot h"></i> Fluviométricas</span><span><i class="dot p"></i> Pluviométricas</span><span><i class="dot m"></i> Meteorológicas</span></div>
         <div class="callout"><strong>Fluviométricas:</strong> monitoram nível do rio e, em algumas, vazão. O inventário informa quando havia medição de descarga na seção.</div>
@@ -259,7 +259,7 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
       <table><thead><tr><th>Data / hora</th><th>Valor</th><th>Variável / unidade</th></tr></thead><tbody id="hist-rows"></tbody></table>
       <div id="hist-table-empty" class="empty">Nenhuma observação selecionada.</div>
     </div>
-    <p class="history-provider-note">O acervo integra estações automáticas do INMET dentro da janela regional e séries diárias convencionais obtidas no BDMEP. A primeira série convencional integrada é Indaial (OMM 83872): 49 anos de catálogo, de 1970 a 2018, com 16.067 datas contendo ao menos uma variável válida. O arquivo original informa 13/10/1970 a 30/03/2018, mas a primeira data com observação válida é 14/12/1970. Os valores ausentes são preservados.</p>
+    <p class="history-provider-note">O acervo histórico inclui estações automáticas do INMET na área regional e séries diárias das estações convencionais do INMET em Santa Catarina. A cobertura convencional atual inclui Indaial (OMM 83872); outras estações serão listadas à medida que os CSVs do BDMEP forem importados e validados.</p>
     <p class="history-provider-note">A base ainda não foi coletada? <a href="https://github.com/adonaiiL/vale1km/actions/workflows/atualizar-historico-inmet.yml" target="_blank" rel="noopener">Abra o workflow de coleta no GitHub Actions</a> e execute a importação inicial com os valores padrão (2000 até o ano atual).</p>
   </section>
   <section class="panel">
@@ -285,7 +285,7 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
     <p><strong>Uso científico:</strong> antes de calcular tendências, recordes ou extremos, confira os arquivos originais, mudanças de local, instrumentos, horários de leitura, falhas e consistência. Uma estação pode ter períodos descontínuos, e duas estações próximas não devem ser tratadas automaticamente como uma única série homogênea.</p>
   </section>
 </main>
-<footer>Vale1Km · Acervo regional em construção · Períodos históricos sujeitos à confirmação nos arquivos originais das instituições responsáveis.</footer>
+<footer>Vale1Km · Inventário estadual em construção · Períodos históricos sujeitos à confirmação nos arquivos originais das instituições responsáveis.</footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="historico.js?v=2" defer></script>
 <script>
@@ -383,6 +383,55 @@ function esc(value){
   .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
   .replaceAll('"',"&quot;").replaceAll("'","&#39;");
 }
+function brDate(value){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value||"")))return "—";
+ const parts=value.split("-");
+ return parts[2]+"/"+parts[1]+"/"+parts[0];
+}
+function addBdmepConventionalStations(manifest){
+ if(!manifest||!Array.isArray(manifest.stations))return;
+ let changed=false;
+ manifest.stations.forEach(function(station){
+  if(station.network!=="convencional"||!station.id||!station.years)return;
+  const entries=Object.entries(station.years).sort(function(a,b){return a[0].localeCompare(b[0]);});
+  if(!entries.length)return;
+  const validDays=entries.reduce(function(sum,item){return sum+Number(item[1].record_count||0);},0);
+  const firstValid=entries.map(function(item){return item[1].first_date||item[1].first_utc||"";}).filter(Boolean).sort()[0]||"";
+  const lastValid=entries.map(function(item){return item[1].last_date||item[1].last_utc||"";}).filter(Boolean).sort().slice(-1)[0]||"";
+  const variables=new Set(entries.flatMap(function(item){return (item[1].variables||[]).map(function(v){return typeof v==="string"?v:v.id;});}).filter(Boolean));
+  const first=station.metadata_first_date||firstValid;
+  const last=station.metadata_last_date||lastValid;
+  const code="OMM "+station.id;
+  const detail="Situação: "+(station.status||"não informada")+". Resolução diária. "+
+    validDays.toLocaleString("pt-BR")+" datas com pelo menos uma variável válida; "+
+    variables.size+" variáveis. Cobertura observada: "+brDate(firstValid)+" a "+brDate(lastValid)+".";
+  const record={
+   name:(station.name||"Estação INMET")+" (INMET, estação convencional)",
+   kind:"meteorológica",code:code,river:"—",
+   period:brDate(first)+"–"+brDate(last)+" (BDMEP)",
+   lat:Number.isFinite(station.lat)?station.lat:null,
+   lon:Number.isFinite(station.lon)?station.lon:null,
+   source:"INMET BDMEP",detail:detail
+  };
+  const existing=stations.find(function(item){
+   return item.kind==="meteorológica"&&String(item.code||"").replace(/\D/g,"")===String(station.id);
+  });
+  if(existing)Object.assign(existing,record);
+  else stations.push(record);
+  changed=true;
+ });
+ if(changed){
+  render();
+  if(map&&markerLayer){
+   const points=stations.filter(function(item){return Number.isFinite(item.lat)&&Number.isFinite(item.lon);}).map(function(item){return [item.lat,item.lon];});
+   if(points.length===1)map.setView(points[0],9);
+   else if(points.length>1)map.fitBounds(points,{padding:[16,16],maxZoom:8});
+  }
+ }
+}
+window.addEventListener("vale1km:historical-manifest",function(event){
+ addBdmepConventionalStations(event.detail);
+});
 function filtered(){
  const q=search.value.trim().toLocaleLowerCase("pt-BR");
  return stations.filter(function(s){

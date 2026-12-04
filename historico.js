@@ -338,6 +338,7 @@
       if (manifest.schema_version !== 1 || !Array.isArray(manifest.stations) || !manifest.stations.length) {
         throw new Error("A base histórica ainda não contém estações processadas.");
       }
+      window.dispatchEvent(new CustomEvent("vale1km:historical-manifest", { detail: manifest }));
       setLatestDate();
       dateInput.disabled = false;
       dateInput.addEventListener("change", () => {
