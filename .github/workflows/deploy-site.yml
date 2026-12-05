@@ -21,6 +21,7 @@ on:
       - '.github/workflows/vale1km.yml'
       - '.github/workflows/atualizar-historico-inmet.yml'
       - 'data/historico/inmet/**'
+      - 'data/historico/epagri/**'
   workflow_run:
     workflows: ['Vale1Km']
     types: [completed]
@@ -302,6 +303,10 @@ jobs:
           if [[ -d data/historico/inmet ]]; then
             mkdir -p site/data/historico/inmet
             cp -a data/historico/inmet/. site/data/historico/inmet/
+          fi
+          if [[ -d data/historico/epagri ]]; then
+            mkdir -p site/data/historico/epagri
+            cp -a data/historico/epagri/. site/data/historico/epagri/
           fi
           touch site/.nojekyll
           du -sh site site/resultados

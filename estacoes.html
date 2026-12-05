@@ -44,7 +44,7 @@ h2{font-size:17px;letter-spacing:-.2px;margin:0 0 3px}
 .legend{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
-.dot.h{background:var(--blue)}.dot.p{background:var(--gold)}.dot.m{background:var(--green)}
+.dot.h{background:var(--blue)}.dot.p{background:var(--gold)}.dot.m{background:var(--green)}.dot.t{background:#b58be4}
 .callout{background:var(--panel2);border-radius:9px;padding:11px;color:var(--muted);font-size:12px}
 .callout strong{color:var(--text)}
 .filters{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(180px,.7fr) auto;gap:8px;align-items:center}
@@ -59,8 +59,8 @@ th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-size:1
 tr:last-child td{border-bottom:0}
 td b{display:block;font-size:12px}td small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
 .type{display:inline-block;border-radius:999px;padding:3px 7px;font-size:10px;font-weight:750;white-space:nowrap}
-.type.h{background:#17466a;color:#a9dcff}.type.p{background:#59431a;color:#ffe0a0}.type.m{background:#194b38;color:#b2f1d1}
-:root[data-theme="light"] .type.h{background:#deeffb;color:#14547f}:root[data-theme="light"] .type.p{background:#fff0ca;color:#77510a}:root[data-theme="light"] .type.m{background:#ddf5e8;color:#17613d}
+.type.h{background:#17466a;color:#a9dcff}.type.p{background:#59431a;color:#ffe0a0}.type.m{background:#194b38;color:#b2f1d1}.type.t{background:#463568;color:#e0d2ff}
+:root[data-theme="light"] .type.h{background:#deeffb;color:#14547f}:root[data-theme="light"] .type.p{background:#fff0ca;color:#77510a}:root[data-theme="light"] .type.m{background:#ddf5e8;color:#17613d}:root[data-theme="light"] .type.t{background:#efe7ff;color:#56388a}
 .empty{padding:25px;text-align:center;color:var(--muted)}
 .sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .source{display:block;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);text-decoration:none}
@@ -181,7 +181,7 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
     <div class="map-layout">
       <div><div id="map" role="img" aria-label="Mapa das estações meteorológicas, pluviométricas e fluviométricas georreferenciadas em Santa Catarina"></div><p id="map-fallback" class="callout" hidden>O mapa externo não carregou. A tabela e o inventário continuam disponíveis normalmente.</p></div>
       <div class="map-side">
-        <div class="legend"><span><i class="dot h"></i> Fluviométricas</span><span><i class="dot p"></i> Pluviométricas</span><span><i class="dot m"></i> Meteorológicas</span></div>
+        <div class="legend"><span><i class="dot h"></i> Fluviométricas</span><span><i class="dot p"></i> Pluviométricas</span><span><i class="dot m"></i> Meteorológicas</span><span><i class="dot t"></i> Maregráficas</span></div>
         <div class="callout"><strong>Fluviométricas:</strong> monitoram nível do rio e, em algumas, vazão. O inventário informa quando havia medição de descarga na seção.</div>
         <div class="callout"><strong>Pluviométricas:</strong> as séries pluviométricas incluem períodos utilizados em estudos da bacia, inclusive registros anteriores à rede automática moderna.</div>
         <div class="callout"><strong>Períodos:</strong> uma data inicial sem data final significa apenas que o documento consultado não indicou o encerramento. Não confirma operação atual ou continuidade da série.</div>
@@ -193,14 +193,14 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
   <section class="panel inventory-panel" id="inventario-estacoes">
     <details class="inventory-details">
       <summary class="inventory-summary">
-        <span class="inventory-heading"><strong>Inventário de estações</strong><small>Postos históricos ANA/DNAEE, séries pluviométricas de estudos publicados e estações meteorológicas identificadas.</small></span>
+        <span class="inventory-heading"><strong>Inventário de estações</strong><small>Postos históricos ANA/DNAEE, séries pluviométricas de estudos publicados e redes meteorológicas INMET e Epagri/Ciram.</small></span>
         <span class="count" id="result-count">Carregando…</span>
       </summary>
       <div class="inventory-body">
     <div class="filters">
       <input id="search" type="search" placeholder="Pesquisar estação, município, rio, código ou período…" aria-label="Pesquisar estações">
       <select id="kind" aria-label="Filtrar por tipo de estação">
-        <option value="all">Todas as categorias</option><option value="fluviométrica">Fluviométricas</option><option value="pluviométrica">Pluviométricas</option><option value="meteorológica">Meteorológicas</option>
+        <option value="all">Todas as categorias</option><option value="fluviométrica">Fluviométricas</option><option value="pluviométrica">Pluviométricas</option><option value="meteorológica">Meteorológicas</option><option value="maregráfica">Maregráficas</option>
       </select>
       <button id="reset" type="button">Limpar filtros</button>
     </div>
@@ -215,16 +215,16 @@ footer{padding:0 22px 24px;color:var(--muted);font-size:10px}
 
   <section class="panel history-panel" id="consulta-historica">
     <div class="panel-head">
-      <div><h2>Consulta histórica por data</h2><p class="sub">Selecione um dia e veja no mapa as estações automáticas e convencionais do INMET com observações disponíveis.</p></div>
+      <div><h2>Consulta histórica por data</h2><p class="sub">Selecione um dia e veja no mapa as estações automáticas e convencionais do INMET e as estações Epagri/Ciram com observações disponíveis.</p></div>
     </div>
     <div class="history-note">
-      <strong>Banco histórico do Vale1Km:</strong> reúne observações horárias das estações automáticas e séries diárias das convencionais do INMET. Os horários das automáticas são UTC; as datas das convencionais representam o dia civil informado pelo BDMEP, sem horário associado. A coleta e a organização são executadas pelo GitHub Actions.
+      <strong>Banco histórico do Vale1Km:</strong> reúne observações horárias das estações automáticas do INMET, séries diárias das convencionais do BDMEP e dados horários da Epagri/Ciram. O INMET automático usa UTC; o BDMEP informa datas sem horário; a exportação Epagri/Ciram não declara o fuso, por isso o Vale1Km preserva literalmente a hora do CSV. Fonte: Dados Ambientais de Santa Catarina — Epagri/Ciram.
     </div>
     <div class="history-sources">
       <a href="https://portal.inmet.gov.br/dadoshistoricos/" target="_blank" rel="noopener"><b>INMET · dados históricos</b><span>Arquivos anuais oficiais das estações automáticas, desde 2000.</span></a>
       <a href="https://bdmep.inmet.gov.br/" target="_blank" rel="noopener"><b>INMET · BDMEP</b><span>Séries históricas diárias das estações convencionais; integração em etapa futura.</span></a>
       <a href="https://www.snirh.gov.br/hidroweb/acesso-api" target="_blank" rel="noopener"><b>ANA · HidroWeb</b><span>Dados de chuva, cotas e vazões; integração automatizada depende de autorização da ANA.</span></a>
-      <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM</b><span>Fonte regional a ser integrada após validação do acesso e dos metadados.</span></a>
+      <a href="https://ciram.epagri.sc.gov.br/agroconnect/" target="_blank" rel="noopener"><b>EPAGRI/CIRAM</b><span>Rede estadual integrada com observações horárias dos arquivos Dados Ambientais de Santa Catarina.</span></a>
     </div>
 
     <div class="history-controls">
@@ -377,7 +377,7 @@ const count=document.getElementById("result-count");
 const noResults=document.getElementById("no-results");
 let map=null;
 let markerLayer=null;
-const colors={fluviométrica:"#58b8ff",pluviométrica:"#efbd63",meteorológica:"#63d6a2"};
+const colors={fluviométrica:"#58b8ff",pluviométrica:"#efbd63",meteorológica:"#63d6a2",maregráfica:"#b58be4"};
 function esc(value){
  return String(value===null||value===undefined?"":value)
   .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
@@ -429,8 +429,49 @@ function addBdmepConventionalStations(manifest){
   }
  }
 }
+function addEpagriStations(manifest){
+ if(!manifest||!Array.isArray(manifest.stations))return;
+ let changed=false;
+ manifest.stations.forEach(function(station){
+  if(station.network!=="epagri"||!station.id)return;
+  const entries=Object.entries(station.years||{}).sort(function(a,b){return a[0].localeCompare(b[0]);});
+  const validRecords=entries.reduce(function(sum,item){return sum+Number(item[1].record_count||0);},0);
+  const first=station.received_first_date||entries.map(function(item){return item[1].first_date||"";}).filter(Boolean).sort()[0]||"";
+  const last=station.received_last_date||entries.map(function(item){return item[1].last_date||"";}).filter(Boolean).sort().slice(-1)[0]||"";
+  const variables=new Set(entries.flatMap(function(item){return (item[1].variables||[]).map(function(v){return typeof v==="string"?v:v.id;});}).filter(Boolean));
+  const kind=station.station_type==="maregráfica"?"maregráfica":"meteorológica";
+  const code="Epagri/Ciram "+(station.code||station.id.replace(/^EPAGRI-/,""));
+  const validRows=Number(station.valid_rows_in_received_file||validRecords);
+  const inputRows=Number(station.data_rows_in_received_file||0);
+  const detail=validRows
+   ? "Resolução horária. "+validRows.toLocaleString("pt-BR")+" horários com ao menos uma variável válida, de "+inputRows.toLocaleString("pt-BR")+" linhas recebidas; "+variables.size+" variáveis. Hora mantida conforme o CSV; fuso não informado pela fonte."
+   : "O arquivo recebido contém "+inputRows.toLocaleString("pt-BR")+" linhas, mas nenhuma variável válida (indicador 9999,9). Mantida no inventário, sem série para consulta.";
+  const record={
+   name:(station.name||"Estação Epagri/Ciram")+" (Epagri/Ciram)",
+   kind:kind,code:code,river:"—",
+   period:first&&last?brDate(first)+"–"+brDate(last)+" (horária)":"Período não identificado no arquivo",
+   lat:Number.isFinite(station.lat)?station.lat:null,
+   lon:Number.isFinite(station.lon)?station.lon:null,
+   source:"Epagri/Ciram · Dados Ambientais de Santa Catarina",
+   detail:detail
+  };
+  const existing=stations.find(function(item){return item.code===code&&item.source==="Epagri/Ciram · Dados Ambientais de Santa Catarina";});
+  if(existing)Object.assign(existing,record);
+  else stations.push(record);
+  changed=true;
+ });
+ if(changed){
+  render();
+  if(map&&markerLayer){
+   const points=stations.filter(function(item){return Number.isFinite(item.lat)&&Number.isFinite(item.lon);}).map(function(item){return [item.lat,item.lon];});
+   if(points.length===1)map.setView(points[0],9);
+   else if(points.length>1)map.fitBounds(points,{padding:[16,16],maxZoom:8});
+  }
+ }
+}
 window.addEventListener("vale1km:historical-manifest",function(event){
  addBdmepConventionalStations(event.detail);
+ addEpagriStations(event.detail);
 });
 function filtered(){
  const q=search.value.trim().toLocaleLowerCase("pt-BR");
@@ -444,7 +485,7 @@ function render(){
  const list=filtered();
  count.textContent=list.length+" de "+stations.length+" registros";
  rows.innerHTML=list.map(function(s){
-  const k=s.kind==="fluviométrica"?"h":(s.kind==="pluviométrica"?"p":"m");
+  const k=s.kind==="fluviométrica"?"h":(s.kind==="pluviométrica"?"p":(s.kind==="maregráfica"?"t":"m"));
   return "<tr><td><b>"+esc(s.name)+"</b><small>Código: "+esc(s.code)+"</small></td><td><span class=\"type "+k+"\">"+esc(s.kind)+"</span></td><td>"+esc(s.river)+"</td><td><b>"+esc(s.period)+"</b><small>"+esc(s.source)+"</small></td><td>"+esc(s.detail)+"</td></tr>";
  }).join("");
  noResults.hidden=list.length!==0;

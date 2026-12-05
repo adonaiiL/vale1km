@@ -12,6 +12,7 @@
   const tableBody = $("hist-rows");
   const tableEmpty = $("hist-table-empty");
   const basePath = "data/historico/inmet/";
+  const epagriBasePath = "data/historico/epagri/";
 
   let manifest = null;
   let map = null;
@@ -77,21 +78,28 @@
     for (const item of entries) {
       const { station, entry, year } = item;
       const daily = entry.frequency === "daily";
+      const epagri = station.network === "epagri";
+      const codeLabel = epagri ? "Código Epagri/Ciram: " : "Código INMET: ";
+      const codeValue = epagri ? (station.code || station.id) : station.id;
+      const networkLabel = epagri ? "Epagri/Ciram" : (station.network === "convencional" ? "INMET convencional (BDMEP)" : "INMET automática");
+      const resolutionLabel = daily ? "diária" : (epagri ? "horária (hora indicada no CSV; fuso não informado)" : "horária (UTC)");
+      const markerColor = epagri ? "#237a55" : (daily ? "#9a6a12" : "#125b8d");
+      const markerFill = epagri ? "#63d6a2" : (daily ? "#efbd63" : "#58b8ff");
       const marker = L.circleMarker([Number(entry.lat), Number(entry.lon)], {
         radius: 7,
-        color: daily ? "#9a6a12" : "#125b8d",
+        color: markerColor,
         weight: 2,
-        fillColor: daily ? "#efbd63" : "#58b8ff",
+        fillColor: markerFill,
         fillOpacity: 0.9
       });
       marker.bindPopup(
         "<b>" + escapeHtml(entry.name || station.name) + "</b>" +
-        "<br>Código INMET: " + escapeHtml(station.id) +
-        "<br>Rede: " + (station.network === "convencional" ? "convencional (BDMEP)" : "automática") +
-        "<br>Resolução: " + (daily ? "diária" : "horária (UTC)") +
+        "<br>" + codeLabel + escapeHtml(codeValue) +
+        "<br>Rede: " + networkLabel +
+        "<br>Resolução: " + resolutionLabel +
         (entry.status || station.status ? "<br>Situação: " + escapeHtml(entry.status || station.status) : "") +
         "<br>Altitude: " + (entry.altitude_m === null || entry.altitude_m === undefined ? "não informada" : escapeHtml(entry.altitude_m + " m")) +
-        "<br>Registros no ano: " + Number(entry.record_count || 0).toLocaleString("pt-BR")
+        "<br>Registros válidos no ano: " + Number(entry.record_count || 0).toLocaleString("pt-BR")
       );
       marker.on("click", () => loadStation(item));
       marker.addTo(markers);
@@ -104,7 +112,7 @@
         { padding: [20, 20], maxZoom: 8 }
       );
     }
-    setStatus(entries.length.toLocaleString("pt-BR") + " estação(ões) com observações em " + dateInput.value + ". Marcadores azuis: automáticas; dourados: convencionais.");
+    setStatus(entries.length.toLocaleString("pt-BR") + " estação(ões) com observações em " + dateInput.value + ". Azul: INMET automática; dourado: INMET convencional; verde: Epagri/Ciram.");
   }
 
   async function fetchCompressedJson(relativePath, entry, stationId) {
@@ -115,7 +123,8 @@
       throw new Error("Este navegador não oferece suporte à leitura dos arquivos históricos compactados. Atualize o navegador.");
     }
     const version = encodeURIComponent(manifest.generated_at_utc || "1");
-    const response = await fetch(basePath + relativePath + "?v=" + version, { cache: "force-cache" });
+    const dataBasePath = entry && entry.storage === "epagri" ? epagriBasePath : basePath;
+    const response = await fetch(dataBasePath + relativePath + "?v=" + version, { cache: "force-cache" });
     if (!response.ok) throw new Error("Falha ao carregar a série histórica (HTTP " + response.status + ").");
     const compressed = await response.arrayBuffer();
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -154,11 +163,15 @@
     variableSelect.disabled = true;
     variableSelect.innerHTML = '<option value="">Carregando variáveis…</option>';
     const daily = entry.frequency === "daily";
+    const epagri = station.network === "epagri";
     const first = entry.first_date || entry.first_utc || "—";
     const last = entry.last_date || entry.last_utc || "—";
-    stationInfo.innerHTML = "<strong>" + escapeHtml(entry.name || station.name) + "</strong><br>Código INMET: " +
-      escapeHtml(station.id) + "<br>Período com observações: " + escapeHtml(first) + " a " +
-      escapeHtml(last) + "<br>Resolução: " + (daily ? "diária (sem horário)" : "horária (UTC)") +
+    const codeLabel = epagri ? "Código Epagri/Ciram: " : "Código INMET: ";
+    const codeValue = epagri ? (station.code || station.id) : station.id;
+    const resolutionLabel = daily ? "diária (sem horário)" : (epagri ? (entry.time_label || "horária; fuso não indicado pela fonte") : "horária (UTC)");
+    stationInfo.innerHTML = "<strong>" + escapeHtml(entry.name || station.name) + "</strong><br>" + codeLabel +
+      escapeHtml(codeValue) + "<br>Período com observações: " + escapeHtml(first) + " a " +
+      escapeHtml(last) + "<br>Resolução: " + resolutionLabel +
       (entry.status || station.status ? "<br>Situação: " + escapeHtml(entry.status || station.status) : "") +
       (entry.source ? "<br>Fonte: " + escapeHtml(entry.source) : "");
     setEmptyChart("Carregando as observações da estação…");
@@ -190,10 +203,11 @@
     }
   }
 
-  function dateLabel(seconds, frequency) {
+  function dateLabel(seconds, frequency, entry) {
     const date = new Date(seconds * 1000);
+    const timeZone = entry && entry.timezone ? entry.timezone : "UTC";
     if (frequency === "daily") return date.toLocaleDateString("pt-BR", { timeZone: "UTC" });
-    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" });
+    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone });
   }
 
   function renderSeries() {
@@ -213,7 +227,7 @@
 
     if (!rows.length) {
       setEmptyChart("Não há valores válidos dessa variável nesta data. Isso pode representar falha de observação ou ausência de medição.");
-      const noValueTimeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)." : " (UTC).";
+      const noValueTimeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)." : " (" + (activeSeries.entry.time_label || (activeSeries.entry.storage === "epagri" ? "hora do CSV; fuso não informado" : "UTC")) + ").";
       setStatus((activeSeries.entry.name || activeSeries.station.name) + " · " + variable.label + " · sem valores válidos em " + dateInput.value + noValueTimeLabel);
       return;
     }
@@ -235,7 +249,7 @@
         "<span><b>" + mean.toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " " + escapeHtml(variable.unit) + "</b> média</span>"
       ].join("");
     }
-    const timeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)" : " (UTC)";
+    const timeLabel = activeSeries.entry.frequency === "daily" ? " (data diária, sem horário)" : " (" + (activeSeries.entry.time_label || (activeSeries.entry.storage === "epagri" ? "hora do CSV; fuso não informado" : "UTC")) + ")";
     setStatus((activeSeries.entry.name || activeSeries.station.name) + " · " + variable.label +
       " · " + rows.length.toLocaleString("pt-BR") + " observação(ões) em " + dateInput.value + timeLabel + ".");
   }
@@ -270,7 +284,7 @@
     if (points.length <= 120) {
       points.forEach((point, index) => {
         svg += '<circle class="seriesdot" cx="' + x(index) + '" cy="' + y(point.value) + '" r="3"><title>' +
-          escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency) + ": " + point.value + " " + variable.unit) + "</title></circle>";
+          escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency, activeSeries && activeSeries.entry) + ": " + point.value + " " + variable.unit) + "</title></circle>";
       });
     }
     const tickCount = Math.min(5, points.length);
@@ -279,7 +293,7 @@
       const daily = activeSeries && activeSeries.entry.frequency === "daily";
       const label = daily
         ? new Date(points[index].time * 1000).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" })
-        : new Date(points[index].time * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+        : new Date(points[index].time * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: (activeSeries && activeSeries.entry.timezone) || "UTC" });
       svg += '<text class="axislabel" x="' + x(index) + '" y="' + (height - 18) + '" text-anchor="middle">' +
         escapeHtml(label) + "</text>";
     }
@@ -294,7 +308,7 @@
     tableEmpty.hidden = latest.length > 0;
     for (const point of latest) {
       const row = document.createElement("tr");
-      row.innerHTML = "<td>" + escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency)) + "</td><td><b>" +
+      row.innerHTML = "<td>" + escapeHtml(dateLabel(point.time, activeSeries && activeSeries.entry.frequency, activeSeries && activeSeries.entry)) + "</td><td><b>" +
         escapeHtml(point.value.toLocaleString("pt-BR", { maximumFractionDigits: 3 })) +
         "</b></td><td>" + escapeHtml(variable.label + " (" + variable.unit + ")") + "</td>";
       tableBody.appendChild(row);
