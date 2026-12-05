@@ -16,10 +16,12 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-BASE = "https://opendata.dwd.de/weather/nwp/icon/grib"
+BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon"
 FMT = "%Y-%m-%dT%H"
 
-# (tipo de nível, parâmetro = nome da pasta no servidor, obrigatório)
+# (tipo de nível no nome legado, parâmetro, obrigatório)
+# O servidor v1 usa o parâmetro em maiúsculas. OMEGA passou a se chamar W e
+# não entra na conversão para o WPS, então continua só como opcional ausente.
 VARIAVEIS = (
     [("pressure-level", p, True) for p in ("t", "u", "v", "fi", "relhum")]
     + [("pressure-level", p, False) for p in ("qv", "omega")]
@@ -53,22 +55,82 @@ def http_get(url, tentativas=4):
     raise erro
 
 
-def listar(hh, par):
+def listar_html(url):
     try:
-        html = http_get(f"{BASE}/{hh:02d}/{par}/").decode("utf-8", "replace")
+        return http_get(url).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            return []
+            return ""
         raise
-    return re.findall(r'href="([^"]+\.grib2\.bz2)"', html)
+
+
+def passos_no_html(html):
+    horas = set()
+    for hora, minuto in re.findall(r'href="PT(\d+)H(\d+)M\.grib2"', html):
+        if int(minuto) == 0:
+            horas.add(int(hora))
+    return horas
+
+
+def rotulo_pressao(token):
+    """O v1 publica a pressão em Pa; o restante do Vale1Km continua em hPa."""
+    pa = int(token)
+    if pa % 100:
+        raise ValueError(f"nível de pressão inesperado no DWD: {token}")
+    return pa // 100
+
+
+def rotulo_solo(par, token):
+    """Converte a profundidade em metros para o rótulo inteiro que o icon2wps já usa.
+
+    T_SO em 0,005 m é 0,5 cm. O arquivo antigo não tinha casa decimal e vinha como 5.
+    W_SO usa o topo da camada em cm (0, 1, 3, 9, ...).
+    """
+    metros = float(token)
+    if par == "T_SO" and abs(metros - 0.005) < 1e-9:
+        return 5
+    return int(round(metros * 100.0))
+
+
+def nome_legado(tipo, carimbo, par, passo=None, nivel=None):
+    """Nome antigo, com sufixo .bz2, para o cache e o regrid não mudarem."""
+    base = f"icon_global_icosahedral_{tipo}_{carimbo}"
+    if tipo != "time-invariant":
+        base += f"_{int(passo):03d}"
+    if nivel is not None:
+        base += f"_{int(nivel)}"
+    return base + f"_{par}.grib2.bz2"
+
+
+def url_v1(par, run, passo, nivel_token=None, lvt=None):
+    passo_arq = f"PT{int(passo):03d}H00M.grib2"
+    if nivel_token is None:
+        return f"{BASE}/p/{par}/r/{run}/s/{passo_arq}"
+    return f"{BASE}/p/{par}/lvt1/{lvt}/lv1/{nivel_token}/r/{run}/s/{passo_arq}"
+
+
+def rodadas_publicadas(hh):
+    html = listar_html(f"{BASE}/p/T_2M/r/")
+    vistos = []
+    for ano, mes, dia, hora in re.findall(r'href="(\d{4})-(\d{2})-(\d{2})T(\d{2})(?:%3A|:)00/"', html):
+        if int(hora) == hh:
+            vistos.append(f"{ano}{mes}{dia}{hora}")
+    return sorted(set(vistos))
+
+
+def niveis_publicados(par, lvt):
+    html = listar_html(f"{BASE}/p/{par}/lvt1/{lvt}/lv1/")
+    return re.findall(r'href="(\d+(?:\.\d+)?)/"', html)
 
 
 def baixar(item, pasta):
     url, nome = item
-    destino = os.path.join(pasta, nome[:-4])  # tira o .bz2
+    destino = os.path.join(pasta, nome[:-4])  # o nome legado termina em .grib2.bz2
     if os.path.exists(destino):
         return os.path.getsize(destino)
-    dados = bz2.decompress(http_get(url))
+    dados = http_get(url)
+    if dados[:3] == b"BZh":
+        dados = bz2.decompress(dados)
     with open(destino + ".tmp", "wb") as f:
         f.write(dados)
     os.replace(destino + ".tmp", destino)
@@ -135,21 +197,56 @@ def main():
 
     carimbo = init.strftime("%Y%m%d%H")
     hh = init.hour
-    itens, resumo, faltam, datas_vistas = [], [], [], set()
+    run = init.strftime("%Y-%m-%dT%H") + "%3A00"
+    itens, resumo, faltam = [], [], []
+    datas_vistas = set(rodadas_publicadas(hh))
     for tipo, par, obrig in VARIAVEIS:
+        v1 = par.upper()
         sel = []
-        for n in listar(hh, par):
-            m = NOME.match(n)
-            if not m or m["tipo"] != tipo:
-                continue
-            datas_vistas.add(m["data"])
-            if m["data"] != carimbo:
-                continue
-            if tipo != "time-invariant":
-                if m["passo"] is None or int(m["passo"]) not in leads:
+        if tipo == "pressure-level":
+            tokens = niveis_publicados(v1, 100)
+            ref = "85000" if "85000" in tokens else (tokens[0] if tokens else None)
+            disponiveis = passos_no_html(listar_html(
+                f"{BASE}/p/{v1}/lvt1/100/lv1/{ref}/r/{run}/s/")) if ref else set()
+            for lead in leads:
+                if lead not in disponiveis:
                     continue
-            sel.append({"url": f"{BASE}/{hh:02d}/{par}/{n}", "arquivo": n, "tipo": tipo,
-                        "par": m["par"], "passo": m["passo"], "nivel": m["nivel"]})
+                for token in tokens:
+                    sel.append({
+                        "url": url_v1(v1, run, lead, token, 100),
+                        "arquivo": nome_legado(tipo, carimbo, v1, lead, rotulo_pressao(token)),
+                        "tipo": tipo, "par": v1, "passo": f"{lead:03d}",
+                        "nivel": str(rotulo_pressao(token)),
+                    })
+        elif tipo == "soil-level":
+            tokens = niveis_publicados(v1, 106)
+            ref = tokens[0] if tokens else None
+            disponiveis = passos_no_html(listar_html(
+                f"{BASE}/p/{v1}/lvt1/106/lv1/{ref}/r/{run}/s/")) if ref else set()
+            for lead in leads:
+                if lead not in disponiveis:
+                    continue
+                for token in tokens:
+                    sel.append({
+                        "url": url_v1(v1, run, lead, token, 106),
+                        "arquivo": nome_legado(tipo, carimbo, v1, lead, rotulo_solo(v1, token)),
+                        "tipo": tipo, "par": v1, "passo": f"{lead:03d}",
+                        "nivel": str(rotulo_solo(v1, token)),
+                    })
+        else:
+            disponiveis = passos_no_html(listar_html(f"{BASE}/p/{v1}/r/{run}/s/"))
+            if tipo == "time-invariant":
+                passos = [0] if 0 in disponiveis else []
+            else:
+                passos = [lead for lead in leads if lead in disponiveis]
+            for lead in passos:
+                sel.append({
+                    "url": url_v1(v1, run, 0 if tipo == "time-invariant" else lead),
+                    "arquivo": nome_legado(tipo, carimbo, v1, None if tipo == "time-invariant" else lead),
+                    "tipo": tipo, "par": v1,
+                    "passo": None if tipo == "time-invariant" else f"{lead:03d}",
+                    "nivel": None,
+                })
         if tipo == "time-invariant":
             achou_ok = len(sel) > 0
             ausentes = []
