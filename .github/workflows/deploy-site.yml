@@ -82,9 +82,9 @@ jobs:
             echo "Publicação do acervo histórico: preservando resultados WRF já publicados, sem executar pós-processamento."
           fi
           if [[ "${GITHUB_EVENT_NAME}" == "push" && -n "${GITHUB_EVENT_PATH:-}" ]]; then
-            if jq -e '.head_commit.message | strings | contains("[ui]")' "$GITHUB_EVENT_PATH" >/dev/null 2>&1; then
+            if jq -e '.head_commit.message | strings | (contains("[ui]") or contains("[historico]"))' "$GITHUB_EVENT_PATH" >/dev/null 2>&1; then
               UI_ONLY=1
-              echo "Atualização de interface: reutilizando os mapas já publicados, sem redesenhar."
+              echo "Atualização de interface/acervo histórico: reutilizando os mapas já publicados, sem executar pós-processamento WRF."
             fi
           fi
           RUN_ID="${TRIGGER_RUN_ID}"

@@ -88,6 +88,7 @@ jobs:
         env:
           ZIP_INPUT: ${{ inputs.zip_path }}
           MODE: ${{ steps.entrada.outputs.mode }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -Eeuo pipefail
