@@ -23,7 +23,7 @@ VARIABLES: list[dict[str, str]] = [
     {"id":"wind_direction_deg","label":"Direção média do vento","unit":"°","header":"DIRMEDIAVENTOGRAUS"},
     {"id":"wind_gust_max_ms","label":"Velocidade máxima do vento","unit":"m/s","header":"VENTOMAXMS"},
     {"id":"station_pressure_mb","label":"Pressão atmosférica","unit":"mB","header":"PRESSAOATMMB"},
-    {"id":"relative_humidity_mean_pct","label":"Umidade relativa média","unit":"%","header":"UMIDRELMEDIAPCT"},
+    {"id":"relative_humidity_mean_pct","label":"Umidade relativa média","unit":"%","header":"UMIDRELMEDIA"},
     {"id":"precipitation_mm","label":"Precipitação","unit":"mm","header":"PRECIPITACAOMM"},
     {"id":"tide_height_cm","label":"Altura da maré","unit":"cm","header":"ALTURADAMARECM"},
 ]
