@@ -1,0 +1,75 @@
+name: Importar dados horários Epagri/Ciram
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Caminho do ZIP já enviado ao repositório"
+        required: true
+        default: "data/importacoes/epagri/Downloads.zip"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vale1km-importar-epagri
+  cancel-in-progress: false
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validar arquivo de entrada
+        env:
+          ZIP_PATH: ${{ inputs.zip_path }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          case "${ZIP_PATH}" in
+            data/importacoes/epagri/*.zip) ;;
+            *) echo "::error::O ZIP precisa estar em data/importacoes/epagri/"; exit 2 ;;
+          esac
+          test -s "${ZIP_PATH}" || { echo "::error::ZIP não encontrado: ${ZIP_PATH}"; exit 2; }
+          echo "Arquivo de entrada: ${ZIP_PATH}"
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Normalizar dados horários e atualizar o catálogo
+        env:
+          ZIP_PATH: ${{ inputs.zip_path }}
+        run: |
+          python scripts/importar_epagri_horaria.py \
+            --zip "${ZIP_PATH}" \
+            --output data/historico/epagri \
+            --manifest data/historico/inmet/manifest.json
+
+      - name: Versionar dados processados e remover ZIP bruto da branch
+        env:
+          ZIP_PATH: ${{ inputs.zip_path }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/historico/inmet/manifest.json data/historico/epagri
+          git rm -- "${ZIP_PATH}"
+          git diff --cached --check
+          git diff --cached --stat
+          git commit -m "[historico] integrar rede horária Epagri/Ciram"
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          gh workflow run deploy-site.yml --ref main -f modo=historico
