@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       zip_path:
-        description: "Caminho do ZIP já enviado ao repositório"
+        description: "ZIP completo ou primeira parte (.part00) enviada ao repositório"
         required: true
-        default: "data/importacoes/epagri/Downloads.zip"
+        default: "data/importacoes/epagri/Downloads.zip.part00"
         type: string
 
 permissions:
@@ -28,18 +28,47 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Validar arquivo de entrada
+      - name: Validar e montar arquivo de entrada
+        id: entrada
         env:
-          ZIP_PATH: ${{ inputs.zip_path }}
+          ZIP_INPUT: ${{ inputs.zip_path }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          case "${ZIP_PATH}" in
-            data/importacoes/epagri/*.zip) ;;
-            *) echo "::error::O ZIP precisa estar em data/importacoes/epagri/"; exit 2 ;;
+          case "${ZIP_INPUT}" in
+            data/importacoes/epagri/*.zip)
+              test -s "${ZIP_INPUT}" || { echo "::error::ZIP não encontrado: ${ZIP_INPUT}"; exit 2; }
+              echo "zip_path=${ZIP_INPUT}" >> "$GITHUB_OUTPUT"
+              echo "mode=single" >> "$GITHUB_OUTPUT"
+              ;;
+            data/importacoes/epagri/*.zip.part00)
+              prefix="${ZIP_INPUT%.part00}"
+              shopt -s nullglob
+              parts=("${prefix}".part*)
+              if (( ${#parts[@]} < 2 )); then
+                echo "::error::Não encontrei ao menos duas partes do ZIP para ${prefix}."
+                exit 2
+              fi
+              for ((i=0; i<${#parts[@]}; i++)); do
+                expected="$(printf '%s.part%02d' "$prefix" "$i")"
+                if [[ "${parts[$i]}" != "$expected" ]]; then
+                  echo "::error::Partes ausentes ou fora de sequência. Esperado: $expected"
+                  exit 2
+                fi
+                test -s "${parts[$i]}" || { echo "::error::Parte vazia: ${parts[$i]}"; exit 2; }
+              done
+              assembled="${RUNNER_TEMP}/epagri-download.zip"
+              cat "${parts[@]}" > "$assembled"
+              unzip -tq "$assembled" >/dev/null
+              echo "zip_path=$assembled" >> "$GITHUB_OUTPUT"
+              echo "mode=parts" >> "$GITHUB_OUTPUT"
+              echo "Partes concatenadas e ZIP validado: ${#parts[@]} arquivos."
+              ;;
+            *)
+              echo "::error::Envie o ZIP ou partes numeradas em data/importacoes/epagri/."
+              exit 2
+              ;;
           esac
-          test -s "${ZIP_PATH}" || { echo "::error::ZIP não encontrado: ${ZIP_PATH}"; exit 2; }
-          echo "Arquivo de entrada: ${ZIP_PATH}"
 
       - name: Configurar Python
         uses: actions/setup-python@v5
@@ -48,24 +77,31 @@ jobs:
 
       - name: Normalizar dados horários e atualizar o catálogo
         env:
-          ZIP_PATH: ${{ inputs.zip_path }}
+          ZIP_PATH: ${{ steps.entrada.outputs.zip_path }}
         run: |
           python scripts/importar_epagri_horaria.py \
             --zip "${ZIP_PATH}" \
             --output data/historico/epagri \
             --manifest data/historico/inmet/manifest.json
 
-      - name: Versionar dados processados e remover ZIP bruto da branch
+      - name: Versionar dados processados e remover arquivos brutos da branch
         env:
-          ZIP_PATH: ${{ inputs.zip_path }}
-          GH_TOKEN: ${{ github.token }}
+          ZIP_INPUT: ${{ inputs.zip_path }}
+          MODE: ${{ steps.entrada.outputs.mode }}
         shell: bash
         run: |
           set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/historico/inmet/manifest.json data/historico/epagri
-          git rm -- "${ZIP_PATH}"
+          if [[ "${MODE}" == "parts" ]]; then
+            prefix="${ZIP_INPUT%.part00}"
+            shopt -s nullglob
+            parts=("${prefix}".part*)
+            git rm -- "${parts[@]}"
+          else
+            git rm -- "${ZIP_INPUT}"
+          fi
           git diff --cached --check
           git diff --cached --stat
           git commit -m "[historico] integrar rede horária Epagri/Ciram"
