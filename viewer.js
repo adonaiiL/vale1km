@@ -18,6 +18,8 @@
     lastChecked: null,
     pick: null,
     showingPoint: false,
+    runBase: '',
+    archives: [],
     pointWatch: null,
   };
 
@@ -80,6 +82,7 @@
   const isoHour = (date) => date.toISOString().slice(0, 13);
   const fileUrl = (name, version = Date.now()) => {
     const clean = String(name || '').split(/[\\/]/).pop();
+    if (state.runBase) return state.runBase + encodeURIComponent(clean);
     return `resultados/${encodeURIComponent(clean)}?v=${encodeURIComponent(version)}`;
   };
   const setStatus = (text) => { $('#result-status').textContent = text; };
@@ -280,7 +283,7 @@
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 15000);
       try {
-        const res = await fetch(`resultados/${encodeURIComponent(nome)}?v=${encodeURIComponent(state.version)}`,
+        const res = await fetch(fileUrl(nome, state.version),
           { cache: 'no-store', signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const grade = await res.json();
@@ -657,7 +660,9 @@
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 15000);
     try {
-      const response = await fetch(`resultados/manifest.json?_=${Date.now()}`, {
+      const response = await fetch(state.runBase
+        ? `${state.runBase}manifest.json?_=${Date.now()}`
+        : `resultados/manifest.json?_=${Date.now()}`, {
         cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -691,7 +696,9 @@
       state.lastChecked = new Date();
       const latest = manifest.tempos.at(-1)?.utc || 'horário não informado';
       setStatus(`Dados atualizados ${state.lastChecked.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
-      $('#result-meta').textContent = `Inicialização ICON: ${manifest.init || 'não informada'} UTC · ${manifest.tempos.length} horários · ${countProducts(manifest)} produtos · Último: ${latest} UTC${changed ? ' · novos dados' : ''}`;
+      const fonte = manifest.fonte === 'ERA5' ? 'ERA5' : 'ICON';
+      const onde = state.runBase ? ' · rodada salva' : '';
+      $('#result-meta').textContent = `${fonte === 'ERA5' ? 'Evento ERA5' : 'Inicialização ICON'}: ${manifest.init || 'não informada'} UTC · ${manifest.tempos.length} horários · ${countProducts(manifest)} produtos · Último: ${latest} UTC${onde}${changed ? ' · novos dados' : ''}`;
       $('#auto-status').textContent = changed ? 'Nova publicação detectada' : 'Consulta automática a cada 60 s';
     } catch (error) {
       console.error('Falha lendo resultados Vale1Km:', error);
@@ -842,7 +849,7 @@
     }
     files.forEach((file, index) => window.setTimeout(() => downloadFile(file), index * 400));
   });
-  $('#check-refresh').addEventListener('click', () => { loadManifest(); loadProgress(); });
+  $('#check-refresh').addEventListener('click', () => { loadArchiveIndex(); loadManifest(); loadProgress(); });
   $('#tabs').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-tab]');
     if (!button) return;
@@ -936,6 +943,13 @@
       const option = document.createElement('option'); option.value = hour; option.textContent = `${hour}Z`; return option;
     }));
     select.value = '15';
+    const eventHour = $('#event-hour');
+    if (eventHour) {
+      eventHour.replaceChildren(...hours.map(hour => {
+        const option = document.createElement('option'); option.value = hour; option.textContent = `${hour}Z`; return option;
+      }));
+      eventHour.value = '12';
+    }
   }
   const dateValue = (date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
   function durationHours() {
@@ -1229,16 +1243,90 @@
 
   $('#download-icon').addEventListener('click', () => dispatchRun('baixar'));
   $('#run-wrf').addEventListener('click', () => dispatchRun('baixar_e_rodar'));
+  function eventDuration() {
+    if ($('#event-duracao').value === 'custom') {
+      const n = Number($('#event-duracao-custom').value);
+      if (!Number.isFinite(n)) throw new Error('Informe a duração do evento em horas.');
+      return n;
+    }
+    return Number($('#event-duracao').value);
+  }
+  function selectedEvent() {
+    const date = $('#event-date').value;
+    if (!date) throw new Error('Informe o início do evento.');
+    const [year, month, day] = date.split('-').map(Number);
+    const hours = eventDuration();
+    const spinup = Number($('#event-spinup').value);
+    const step = Number($('#event-step').value);
+    if (hours < 3 || hours > 36) throw new Error('A duração do evento precisa ficar entre 3 e 36 horas.');
+    if (![0, 3, 6, 12].includes(spinup)) throw new Error('O spin-up precisa ser 0, 3, 6 ou 12 horas.');
+    const start = Date.UTC(year, month - 1, day, Number($('#event-hour').value));
+    const end = start + hours * 3600000;
+    if (hours + spinup > 36) throw new Error(`Com o spin-up são ${hours + spinup} h. O limite é 36 h para caber no GitHub.`);
+    if (end > Date.now() - 6 * 86400000) throw new Error('O ERA5 atrasa cerca de 5 dias. Escolha um evento mais antigo.');
+    if (start < Date.UTC(1940, 0, 1)) throw new Error('O ERA5 deste fluxo começa em 1940.');
+    if (step <= 0 || hours / step > 120) throw new Error('São horários demais para plotar. Aumente o intervalo dos mapas.');
+    return { start: isoHour(new Date(start)), end: isoHour(new Date(end)), step, hours, spinup };
+  }
+  function refreshEventSummary() {
+    const el = $('#event-resumo');
+    if (!el) return;
+    try {
+      const evento = selectedEvent();
+      const maps = Math.floor(evento.hours / evento.step) + 1;
+      el.textContent = `Evento de ${evento.start.replace('T', ' ')}Z até ${evento.end.replace('T', ' ')}Z (${evento.hours} h, ${maps} mapas, spin-up ${evento.spinup} h). O WRF em si não muda.`;
+    } catch (error) {
+      el.textContent = error.message;
+    }
+  }
+  async function dispatchEvento() {
+    const output = $('#event-output');
+    output.hidden = false;
+    const repo = repoName();
+    const token = $('#token').value.trim();
+    if (!repoValido(repo)) { output.textContent = 'Informe um repositório válido no formato usuario/repositorio.'; return; }
+    if (!token) { output.textContent = 'Cole o token do GitHub na caixa Nova rodada. Ele não é guardado pela página.'; return; }
+    let evento;
+    try { evento = selectedEvent(); }
+    catch (error) { output.textContent = error.message; return; }
+    output.textContent = 'Enviando o evento ao GitHub Actions…';
+    try {
+      const response = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/evento-era5.yml/dispatches`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: 'main', inputs: { ini: evento.start, fim: evento.end, passo_h: String(evento.step), spinup_h: String(evento.spinup) } }),
+      });
+      if (response.status === 204) {
+        output.textContent = `Evento enviado (${evento.start}Z até ${evento.end}Z). A previsão do dia continua no site. Quando o job terminar, o evento aparece em Eventos salvos.`;
+        loadProgress();
+        return;
+      }
+      const detail = await response.text();
+      output.textContent = `O GitHub respondeu HTTP ${response.status}. Confira o token e se o segredo CDS_API_KEY está cadastrado.\n${detail.slice(0, 700)}`;
+    } catch (error) {
+      output.textContent = `Não foi possível enviar o evento: ${error.message}.`;
+    }
+  }
+  $('#event-run').addEventListener('click', dispatchEvento);
   $('#duracao').addEventListener('change', () => {
     $('#duracao-custom').hidden = $('#duracao').value !== 'custom';
     refreshWindowSummary();
+  });
+  $('#event-duracao').addEventListener('change', () => {
+    $('#event-duracao-custom').hidden = $('#event-duracao').value !== 'custom';
+    refreshEventSummary();
   });
   for (const id of ['run-date', 'run-hour', 'valid-date', 'start-hour', 'duracao-custom', 'step-hour']) {
     $(`#${id}`).addEventListener('input', refreshWindowSummary);
     $(`#${id}`).addEventListener('change', refreshWindowSummary);
   }
+  for (const id of ['event-date', 'event-hour', 'event-duracao-custom', 'event-step', 'event-spinup']) {
+    $(`#${id}`).addEventListener('input', refreshEventSummary);
+    $(`#${id}`).addEventListener('change', refreshEventSummary);
+  }
 
   populateHours();
+  refreshEventSummary();
   const runSettings = $('#run-settings');
   if (runSettings) runSettings.open = !telaEstreita();
   const remember = (key, value) => {
@@ -1269,6 +1357,40 @@
   const valid = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1));
   $('#valid-date').value = dateValue(valid);
   refreshWindowSummary();
+  async function loadArchiveIndex() {
+    const sel = $('#run-archive');
+    if (!sel) return;
+    try {
+      const response = await fetch(`rodadas/indice.json?_=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) return;
+      const doc = await response.json();
+      state.archives = (Array.isArray(doc.rodadas) ? doc.rodadas : []).filter(run => run && run.fonte === 'ERA5' && run.base);
+    } catch { return; }
+    const escolhida = sel.value;
+    sel.replaceChildren();
+    const atual = document.createElement('option');
+    atual.value = '';
+    atual.textContent = 'Previsão do dia';
+    sel.appendChild(atual);
+    for (const run of state.archives) {
+      if (!run || !run.id || !run.base) continue;
+      const option = document.createElement('option');
+      option.value = run.id;
+      option.textContent = run.rotulo || run.id;
+      sel.appendChild(option);
+    }
+    if ([...sel.options].some(option => option.value === escolhida)) sel.value = escolhida;
+  }
+  $('#run-archive').addEventListener('change', () => {
+    const run = state.archives.find(item => item.id === $('#run-archive').value);
+    state.runBase = run && run.base ? run.base : '';
+    state.signature = '';
+    state.grade = null;
+    state.gradeNome = '';
+    state.showingPoint = false;
+    loadManifest();
+  });
+  loadArchiveIndex();
   loadManifest();
   const acordar = () => {
     if (document.visibilityState === 'hidden') return;

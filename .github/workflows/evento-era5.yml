@@ -1,0 +1,296 @@
+name: Vale1Km - evento ERA5
+
+# Reconstitui um dia antigo com o mesmo WRF do vale, trocando só a fronteira:
+# ERA5 no lugar do ICON. A rodada operacional continua em vale1km.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ini:
+        description: "Início do evento, AAAA-MM-DDTHH (UTC)"
+        required: true
+        type: string
+      fim:
+        description: "Fim do evento, AAAA-MM-DDTHH (UTC)"
+        required: true
+        type: string
+      passo_h:
+        description: "Intervalo entre horários plotados"
+        required: true
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "3"
+          - "6"
+      spinup_h:
+        description: "Horas de spin-up antes do evento (0 = começar no início)"
+        required: true
+        default: "6"
+        type: choice
+        options:
+          - "0"
+          - "3"
+          - "6"
+          - "12"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vale1km-wrf-build
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VALE1KM_INIT: ${{ inputs.ini }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Registrar o início no painel de progresso
+        run: bash scripts/progresso.sh 1 "Iniciando o evento ERA5"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/requirements/wrf.txt
+
+      - name: Validar o período do evento
+        env:
+          INI: ${{ inputs.ini }}
+          FIM: ${{ inputs.fim }}
+          PASSO_H: ${{ inputs.passo_h }}
+          SPINUP_H: ${{ inputs.spinup_h }}
+        run: |
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "scripts")
+          from datetime import datetime
+          import baixar_era5 as E
+          ini = E.ler_hora(os.environ["INI"])
+          fim = E.ler_hora(os.environ["FIM"])
+          passo = int(os.environ["PASSO_H"])
+          if passo not in (1, 3, 6):
+              raise SystemExit("passo_h precisa ser 1, 3 ou 6 horas.")
+          E.conferir_atraso(fim)
+          grade = E.instantes(ini, fim, int(os.environ["SPINUP_H"]))
+          print(f"Evento válido: {grade[0]} até {grade[-1]}; mapas a cada {passo} h.")
+          PY
+
+      - name: Restaurar ERA5 já baixado (se este evento já foi tentado)
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            dados/era5
+            dados/manifesto.json
+          key: era5-v1-${{ inputs.ini }}-${{ inputs.fim }}-${{ inputs.spinup_h }}
+
+      - name: Baixar o ERA5 da janela
+        id: baixar
+        env:
+          CDS_API_KEY: ${{ secrets.CDS_API_KEY }}
+          INI: ${{ inputs.ini }}
+          FIM: ${{ inputs.fim }}
+          SPINUP_H: ${{ inputs.spinup_h }}
+        run: |
+          set -euo pipefail
+          if [[ -f dados/era5/pl.nc && -f dados/era5/sfc.nc && -f dados/manifesto.json ]]; then
+            echo "ERA5 já está no cache."
+            exit 0
+          fi
+          if [[ -z "${CDS_API_KEY}" ]]; then
+            echo "Falta o segredo CDS_API_KEY neste repositório."
+            echo "Crie um token em https://cds.climate.copernicus.eu/profile"
+            echo "e grave em Settings > Secrets and variables > Actions."
+            echo "Aceite também a licença dos dois conjuntos ERA5 (níveis de pressão e níveis únicos)."
+            exit 1
+          fi
+          umask 077
+          printf 'url: https://cds.climate.copernicus.eu/api\nkey: %s\n' "$CDS_API_KEY" > "$HOME/.cdsapirc"
+          python -m pip install --disable-pip-version-check 'cdsapi>=0.7.6'
+          source scripts/apt_seguro.sh
+          apt_instalar cdo
+          bash scripts/progresso.sh 4 "Baixando o ERA5 (a fila do Copernicus pode demorar)"
+          python3 scripts/baixar_era5.py --ini "$INI" --fim "$FIM" --spinup "$SPINUP_H"
+
+      - name: Guardar o ERA5 baixado
+        if: steps.baixar.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            dados/era5
+            dados/manifesto.json
+          key: era5-v1-${{ inputs.ini }}-${{ inputs.fim }}-${{ inputs.spinup_h }}
+
+      - name: Progresso, ERA5 baixado
+        run: bash scripts/progresso.sh 12 "ERA5 baixado"
+
+      - name: Progresso, preparando o WRF
+        run: bash scripts/progresso.sh 19 "Preparando o WRF (cache ou compilação)"
+
+      - name: Restaurar WRF compilado
+        id: cache_wrf
+        uses: actions/cache/restore@v4
+        with:
+          path: wrf_install
+          key: wrf-v3-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh', 'scripts/patch_wps.py') }}
+
+      - name: Restaurar árvore de compilação (se uma tentativa anterior falhou)
+        if: steps.cache_wrf.outputs.cache-hit != 'true'
+        id: cache_arvore
+        uses: actions/cache/restore@v4
+        with:
+          path: wrf_build
+          key: wrf-arvore-v3-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh', 'scripts/patch_wps.py') }}
+
+      - name: Compilar WRF e WPS (só na primeira vez; 30 a 60 min)
+        id: compilar
+        if: steps.cache_wrf.outputs.cache-hit != 'true'
+        run: bash scripts/build_wrf.sh
+
+      - name: Guardar árvore de compilação (para retomar se falhou)
+        if: failure() && steps.compilar.outcome == 'failure' && steps.cache_arvore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: wrf_build
+          key: wrf-arvore-v3-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh', 'scripts/patch_wps.py') }}
+
+      - name: Guardar WRF compilado
+        if: steps.cache_wrf.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: wrf_install
+          key: wrf-v3-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/apt_seguro.sh', 'scripts/patch_wps.py') }}
+
+      - name: Restaurar dados estáticos (geog)
+        id: cache_geog
+        uses: actions/cache/restore@v4
+        with:
+          path: geog_mini
+          key: geog-v2-ubuntu-26.04-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
+          restore-keys: |
+            geog-v2-ubuntu-26.04-
+
+      - name: Montar dados estáticos (só na primeira vez)
+        if: steps.cache_geog.outputs.cache-hit != 'true'
+        run: python scripts/prep_geog.py geog_mini wrf_install/WPS/geogrid/GEOGRID.TBL
+
+      - name: Guardar dados estáticos
+        if: steps.cache_geog.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: geog_mini
+          key: geog-v2-ubuntu-26.04-${{ hashFiles('scripts/prep_geog.py', 'wrf_install/WPS/geogrid/GEOGRID.TBL') }}
+
+      - name: Instalar bibliotecas Python
+        run: pip install numpy scipy matplotlib netCDF4
+
+      - name: Restaurar tabelas da microfísica (economiza ~10 min)
+        id: cache_thompson
+        uses: actions/cache/restore@v4
+        with:
+          path: thompson_cache
+          key: thompson-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
+          restore-keys: |
+            thompson-v2-ubuntu-26.04-
+
+      - name: Rodar WPS e WRF do evento (9 km, 3 km e 1 km)
+        id: rodar_wrf
+        env:
+          JANELA_FIM: ${{ inputs.fim }}
+        run: bash scripts/rodar_evento.sh "$JANELA_FIM"
+
+      - name: Guardar tabelas da microfísica Thompson
+        if: success() && steps.cache_thompson.outputs.cache-hit != 'true' && hashFiles('thompson_cache/*.dat') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: thompson_cache
+          key: thompson-v2-ubuntu-26.04-${{ hashFiles('scripts/build_wrf.sh', 'scripts/rodar_wrf.sh', 'scripts/dominio.py') }}
+
+      - name: Empacotar saídas brutas do domínio d03
+        if: always() && (hashFiles('run_wrf/wrf/wrfout_d03_*') != '' || hashFiles('run_wrf/wrf/auxhist2_d03_*') != '')
+        env:
+          INIT: ${{ inputs.ini }}
+          JANELA_INI: ${{ inputs.ini }}
+          JANELA_FIM: ${{ inputs.fim }}
+          PASSO_H: ${{ inputs.passo_h }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          (
+            cd run_wrf/wrf
+            shopt -s nullglob
+            files=(wrfout_d03_* auxhist2_d03_*)
+            if (( ${#files[@]} == 0 )); then
+              echo "Nenhum NetCDF d03 encontrado."
+              exit 3
+            fi
+            diagnostics=(rsl.error.* rsl.out.*)
+            tar -cf ../../artifacts/wrf-brutos-d03.tar \
+              --transform='s|^|wrf/|' \
+              "${files[@]}" namelist.input iofields.txt \
+              "${diagnostics[@]}" wrf.log
+          )
+          (
+            cd run_wrf/wps
+            tar -rf ../../artifacts/wrf-brutos-d03.tar \
+              --transform='s|^|wps/|' namelist.wps
+          )
+          if [[ -f dados/manifesto.json ]]; then
+            tar -rf artifacts/wrf-brutos-d03.tar dados/manifesto.json
+          fi
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          meta = {
+              "init": os.environ["INIT"],
+              "janela_ini": os.environ["JANELA_INI"],
+              "janela_fim": os.environ["JANELA_FIM"],
+              "passo_h": int(os.environ.get("PASSO_H", "1")),
+              "fonte": "ERA5",
+          }
+          p = Path("dados/rodada.json")
+          p.parent.mkdir(parents=True, exist_ok=True)
+          p.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+          PY
+          tar -rf artifacts/wrf-brutos-d03.tar dados/rodada.json
+
+      - name: Guardar saídas brutas do domínio d03
+        if: always() && hashFiles('artifacts/wrf-brutos-d03.tar') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrf-brutos-d03-${{ inputs.ini }}
+          path: artifacts/wrf-brutos-d03.tar
+          if-no-files-found: warn
+          retention-days: 14
+          compression-level: 0
+
+      - name: Guardar logs do WRF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-wrf
+          path: |
+            run_wrf/wps/*.log
+            run_wrf/wrf/*.log
+            run_wrf/wrf/rsl.error.*
+            run_wrf/wrf/rsl.out.*
+            run_wrf/wrf/namelist.input
+            run_wrf/wrf/iofields.txt
+            run_wrf/wps/namelist.wps
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Registrar falha no painel de progresso
+        if: failure()
+        run: bash scripts/progresso.sh 0 "O evento falhou; veja o log no GitHub (aba Actions)" erro
+
+      - name: Registrar cancelamento no painel de progresso
+        if: cancelled()
+        run: bash scripts/progresso.sh 0 "Evento cancelado. O site continua com a última publicação." erro

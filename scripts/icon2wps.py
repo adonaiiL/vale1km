@@ -116,7 +116,8 @@ def escrever_campo(f, data, nome, unidade, desc, nivel, campo, la, lo, fonte="IC
 SUPERFICIE = 200100.0
 
 
-def escrever_perfil_vertical(f, data_wps, niveis_hpa, T, U, V, RH, GHT, la, lo):
+def escrever_perfil_vertical(f, data_wps, niveis_hpa, T, U, V, RH, GHT, la, lo,
+                             fonte="ICON-GLOBAL DWD 0.125 regrid"):
     """Escreve os níveis ICON para WPS, incluindo PRESSURE exigido por METGRID.TBL.ARW.
 
     PRESSURE contém a pressão em Pa em cada ponto da superfície isobárica. O WPS
@@ -133,9 +134,9 @@ def escrever_perfil_vertical(f, data_wps, niveis_hpa, T, U, V, RH, GHT, la, lo):
         if any(np.asarray(campo[k]).shape != forma for _, _, _, campo in campos):
             raise ValueError(f"Campos verticais com grades incompatíveis no nível {nivel_hpa} hPa.")
         pressao = np.full(forma, nivel_pa, dtype=np.float32)
-        escrever_campo(f, data_wps, "PRESSURE", "Pa", "Pressure", nivel_pa, pressao, la, lo)
+        escrever_campo(f, data_wps, "PRESSURE", "Pa", "Pressure", nivel_pa, pressao, la, lo, fonte=fonte)
         for nome, unidade, descricao, campo in campos:
-            escrever_campo(f, data_wps, nome, unidade, descricao, nivel_pa, campo[k], la, lo)
+            escrever_campo(f, data_wps, nome, unidade, descricao, nivel_pa, campo[k], la, lo, fonte=fonte)
 
 
 # ---------------------------------------------------------------- conversão de um horário

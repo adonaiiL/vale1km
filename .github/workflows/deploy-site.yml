@@ -23,7 +23,7 @@ on:
       - 'data/historico/inmet/**'
       - 'data/historico/epagri/**'
   workflow_run:
-    workflows: ['Vale1Km']
+    workflows: ['Vale1Km', 'Vale1Km - evento ERA5']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -71,6 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRIGGER_RUN_ID: ${{ github.event.workflow_run.id || '' }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name || '' }}
           DEPLOY_MODE: ${{ github.event.inputs.modo || 'normal' }}
         shell: bash
         run: |
@@ -170,13 +171,53 @@ jobs:
               print(f"{k}={shlex.quote(v)}")
           PY
           )"
-            echo "Pós-processamento: ICON $INIT; janela $INI até $FIM; mapas a cada $PASSO h."
+            echo "Pós-processamento: $INIT; janela $INI até $FIM; mapas a cada $PASSO h."
             export VALE1KM_INIT="$INIT"
             bash scripts/progresso.sh 85 "WRF terminou. Gerando mapas e sondagens"
             python -m pip install --disable-pip-version-check --requirement .github/requirements/wrf.txt
+            DESTINO=site/resultados
+            EVENTO=0
+            if [[ "${WORKFLOW_NAME}" == "Vale1Km - evento ERA5" ]]; then
+              EVENTO=1
+              DESTINO=site/evento
+              echo "Evento ERA5: a previsão do dia permanece no site. Este evento só entra em Eventos salvos."
+              if [[ ! -s site/resultados/manifest.json ]]; then
+                export PAGES_BASE_URL="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+                python3 - <<'PY'
+          import json, os, time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          base = os.environ["PAGES_BASE_URL"].rstrip("/") + "/resultados/"
+          out = Path("site/resultados"); out.mkdir(parents=True, exist_ok=True)
+          def get(url):
+              req = Request(url + "?_=" + str(time.time_ns()), headers={"Cache-Control":"no-cache","User-Agent":"Vale1Km-site-deploy"})
+              with urlopen(req, timeout=30) as r: return r.read()
+          data = get(base + "manifest.json")
+          doc = json.loads(data.decode("utf-8"))
+          (out / "manifest.json").write_bytes(data)
+          names = set()
+          for t in doc.get("tempos", []):
+              names.update((t.get("mapas") or {}).values())
+              names.update((t.get("sondagens") or {}).values())
+              if t.get("grade"): names.add(t["grade"])
+          if not doc.get("tempos") or not names: raise SystemExit("Não há rodada do dia publicada para preservar.")
+          for name in names:
+              safe = Path(str(name)).name
+              if safe != name: raise SystemExit(f"Nome inesperado: {name}")
+              try: (out / safe).write_bytes(get(base + safe))
+              except Exception as e:
+                  if safe.startswith("grade_"): print(f"Grade ausente: {safe}: {e}")
+                  else: raise
+          print("Previsão do dia preservada.")
+          PY
+              fi
+            fi
             python scripts/plotar.py --wrf recuperado/wrf --init "$INIT" --ini "$INI" --fim "$FIM" \
-              --passo "$PASSO" --saida site/resultados --estado estado_cache
+              --passo "$PASSO" --saida "$DESTINO" --estado estado_cache
+            test -s "$DESTINO/manifest.json"
             test -s site/resultados/manifest.json
+            echo "evento=$EVENTO" >> "$GITHUB_OUTPUT"
+            echo "arquivar_dir=$DESTINO" >> "$GITHUB_OUTPUT"
           else
             echo "Nenhum TAR WRF selecionado; avaliando a reutilização dos resultados publicados."
             RUN_ID=""
@@ -245,13 +286,21 @@ jobs:
             fi
           fi
           export VALE1KM_SOURCE_RUN_ID="$RUN_ID"
+          export VALE1KM_MANIFEST="${DESTINO:-site/resultados}/manifest.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
-          p = Path("site/resultados/manifest.json")
+          p = Path(os.environ.get("VALE1KM_MANIFEST") or "site/resultados/manifest.json")
+          if not p.is_file():
+              raise SystemExit(f"Manifesto ausente: {p}")
           doc = json.loads(p.read_text(encoding="utf-8"))
           source = os.environ.get("VALE1KM_SOURCE_RUN_ID", "").strip()
-          if source:
+          if source and p.parent.name != "resultados":
+              if any(Path("estado_cache").glob("estado_*.npz")):
+                  doc["source_run_id"] = int(source)
+              else:
+                  doc.pop("source_run_id", None)
+          elif source and os.environ.get("WORKFLOW_NAME") != "Vale1Km - evento ERA5":
               if any(Path("estado_cache").glob("estado_*.npz")):
                   doc["source_run_id"] = int(source)
               else:
@@ -259,9 +308,11 @@ jobs:
           tmp = p.with_suffix(".json.tmp")
           tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
           os.replace(tmp, p)
-          print("source_run_id:", doc.get("source_run_id"))
+          print("source_run_id:", doc.get("source_run_id"), "em", p)
           PY
           echo "wrf_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "evento=${EVENTO:-0}" >> "$GITHUB_OUTPUT"
+          echo "arquivar_dir=${DESTINO:-site/resultados}" >> "$GITHUB_OUTPUT"
 
       - name: Verificar se o cache 3D já existe
         id: cache_estado_existente
@@ -287,6 +338,28 @@ jobs:
         with:
           path: estado_cache
           key: estado-msl-v2-${{ steps.processar.outputs.wrf_run_id }}
+
+      - name: Atualizar o índice dos eventos salvos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          EVENTO: ${{ steps.processar.outputs.evento }}
+          ARQUIVAR_DIR: ${{ steps.processar.outputs.arquivar_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check pillow
+          DESTINO="site/resultados"
+          ATUALIZAR=0
+          if [[ "${EVENTO}" == "1" && -n "${ARQUIVAR_DIR}" ]]; then
+            DESTINO="${ARQUIVAR_DIR}"
+            ATUALIZAR=1
+          fi
+          python3 scripts/arquivar_rodada.py \
+            --resultados "$DESTINO" \
+            --indice site/rodadas/indice.json \
+            --meta recuperado/dados/rodada.json \
+            --atualizar "$ATUALIZAR"
 
       - name: Montar site corrigido
         shell: bash
