@@ -77,6 +77,11 @@ class TestEra5Evento(unittest.TestCase):
         self.assertIn("${VALE1KM_PROGRESS_TAG:-vale1km}", progresso)
         self.assertIn("VALE1KM_PROGRESS_TAG: vale1km-evento", fluxo)
         self.assertNotIn("vale1km-evento", diario)
+        viewer = (ROOT / "viewer.js").read_text(encoding="utf-8")
+        self.assertIn("vale1km-evento", viewer)
+        self.assertIn("Evento ERA5", viewer)
+        self.assertIn('startswith("icon-raw-")', diario)
+        self.assertIn('startswith("icon-raw-")', fluxo)
 
 
 if __name__ == "__main__":

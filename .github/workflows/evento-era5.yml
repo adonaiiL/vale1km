@@ -83,6 +83,17 @@ jobs:
           print(f"Evento válido: {grade[0]} até {grade[-1]}; mapas a cada {passo} h.")
           PY
 
+      - name: Liberar o cache do ICON bruto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("icon-raw-")) | .id' \
+            | while read -r id; do
+                [ -n "$id" ] || continue
+                gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/${id}" || true
+              done
+
       - name: Restaurar ERA5 já baixado (se este evento já foi tentado)
         id: cache
         uses: actions/cache/restore@v4

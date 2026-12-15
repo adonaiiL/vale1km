@@ -114,8 +114,8 @@ jobs:
         run: |
           python3 scripts/baixar_icon.py --init "$INIT" --ini "$JANELA_INI" --fim "$JANELA_FIM" --spinup "$SPINUP_H"
 
-      - name: Guardar o ICON baixado (evita baixar de novo se a próxima etapa falhar)
-        if: steps.baixar.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
+      - name: Guardar o ICON baixado se o recorte falhar
+        if: failure() && steps.baixar.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' && steps.cache_wrf.outcome == 'skipped'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -131,6 +131,18 @@ jobs:
 
       - name: Progresso, ICON recortado
         run: bash scripts/progresso.sh 18 "ICON recortado para a região"
+
+      - name: Liberar o cache do ICON bruto
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[] | select(.key | startswith("icon-raw-")) | .id' \
+            | while read -r id; do
+                [ -n "$id" ] || continue
+                gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/${id}" || true
+              done
 
       - name: Guardar o recorte regional (ICON em lat/lon)
         uses: actions/upload-artifact@v4

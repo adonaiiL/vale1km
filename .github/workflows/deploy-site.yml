@@ -363,6 +363,20 @@ jobs:
             --meta recuperado/dados/rodada.json \
             --atualizar "$ATUALIZAR"
 
+      - name: Encerrar a barra do evento
+        if: success() && steps.processar.outputs.evento == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALE1KM_PROGRESS_TAG: vale1km-evento
+        run: bash scripts/progresso.sh 100 "Evento salvo em Eventos salvos. A previsão do dia continua no site." concluido
+
+      - name: Registrar falha ao publicar o evento
+        if: failure() && steps.processar.outputs.evento == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALE1KM_PROGRESS_TAG: vale1km-evento
+        run: bash scripts/progresso.sh 0 "O WRF do evento terminou, mas a publicação falhou." erro
+
       - name: Montar site corrigido
         shell: bash
         run: |

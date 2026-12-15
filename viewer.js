@@ -20,6 +20,9 @@
     showingPoint: false,
     runBase: '',
     archives: [],
+    eventLive: false,
+    eventCheck: 0,
+    eventErro: null,
     pointWatch: null,
   };
 
@@ -721,7 +724,7 @@
     $('#run-progress-fill').style.width = `${pct}%`;
     $('#run-progress-track').setAttribute('aria-valuenow', String(Math.round(pct)));
     $('#run-progress-pct').textContent = `${Math.round(pct)}%`;
-    const label = data.status === 'erro' ? 'Rodada falhou' : data.status === 'concluido' ? 'Rodada concluída' : 'Rodada no GitHub';
+    const label = data.rotulo || (data.status === 'erro' ? 'Rodada falhou' : data.status === 'concluido' ? 'Rodada concluída' : 'Rodada no GitHub');
     $('#run-progress-label').textContent = label;
     const etaEl = $('#run-progress-eta');
     const estimativa = estimarRodada(data);
@@ -745,7 +748,22 @@
     requestAnimationFrame(fitFigure);
   }
 
-  async function loadProgress() {
+  async function releaseDe(tag, headers, signal) {
+    const response = await fetch(`https://api.github.com/repos/${repoName()}/releases/tags/${tag}?_=${Date.now()}`, {
+      headers, cache: 'no-store', signal,
+    });
+    if (response.status === 403 || response.status === 429) return { limite: true };
+    if (!response.ok) return { data: null };
+    try {
+      const release = await response.json();
+      const data = JSON.parse(release.body || '');
+      return { data: data && typeof data === 'object' ? data : null };
+    } catch {
+      return { data: null };
+    }
+  }
+
+  async function loadProgress(opcoes = {}) {
     const repo = repoName();
     if (!repoValido(repo)) return;
     const headers = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -754,17 +772,27 @@
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 12000);
     try {
-      const response = await fetch(`https://api.github.com/repos/${repo}/releases/tags/vale1km?_=${Date.now()}`, { headers, cache: 'no-store', signal: ctrl.signal });
-      if (response.status === 403 || response.status === 429) {
-        state.progressBackoff = Date.now() + 120000;
-        return;
+      const agora = Date.now();
+      const checarEvento = opcoes.evento || state.eventLive || !state.eventCheck || agora - state.eventCheck > 180000;
+      if (checarEvento) {
+        state.eventCheck = agora;
+        const evento = await releaseDe('vale1km-evento', headers, ctrl.signal);
+        if (evento.limite) { state.progressBackoff = Date.now() + 120000; return; }
+        state.eventLive = !!(evento.data && evento.data.status === 'rodando');
+        state.eventErro = evento.data && evento.data.status === 'erro' ? evento.data : null;
+        if (state.eventLive) {
+          showProgress({ ...evento.data, rotulo: 'Evento ERA5' });
+          return;
+        }
       }
+      const diaria = await releaseDe('vale1km', headers, ctrl.signal);
+      if (diaria.limite) { state.progressBackoff = Date.now() + 120000; return; }
       state.progressBackoff = 0;
-      if (response.status === 404) { $('#run-progress').hidden = true; return; }
-      if (!response.ok) return;
-      const release = await response.json();
-      const data = JSON.parse(release.body || '');
-      if (data && typeof data === 'object') showProgress(data);
+      const tErro = Date.parse(state.eventErro?.atualizado || '') || 0;
+      const tDia = Date.parse(diaria.data?.atualizado || '') || 0;
+      if (state.eventErro && tErro >= tDia) showProgress({ ...state.eventErro, rotulo: 'Evento falhou' });
+      else if (diaria.data) showProgress(diaria.data);
+      else if (!state.eventErro) $('#run-progress').hidden = true;
     } catch {
       /* release ainda sem JSON, rede lenta ou limite da API: mantém o último estado */
     } finally {
@@ -1297,8 +1325,9 @@
         body: JSON.stringify({ ref: 'main', inputs: { ini: evento.start, fim: evento.end, passo_h: String(evento.step), spinup_h: String(evento.spinup) } }),
       });
       if (response.status === 204) {
-        output.textContent = `Evento enviado (${evento.start}Z até ${evento.end}Z). A previsão do dia continua no site. Quando o job terminar, o evento aparece em Eventos salvos.`;
-        loadProgress();
+        output.textContent = `Evento enviado (${evento.start}Z até ${evento.end}Z). A barra no topo acompanha este evento, sem trocar a previsão do dia. Quando terminar, ele aparece em Eventos salvos.`;
+        state.eventLive = true;
+        loadProgress({ evento: true });
         return;
       }
       const detail = await response.text();
