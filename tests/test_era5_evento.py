@@ -71,7 +71,12 @@ class TestEra5Evento(unittest.TestCase):
         self.assertIn("rodar_evento.sh", fluxo)
         site = (ROOT / ".github" / "workflows" / "deploy-site.yml").read_text(encoding="utf-8")
         self.assertIn("Vale1Km - evento ERA5", site)
+        self.assertIn("site/evento", site)
         self.assertIn("workflows: ['Vale1Km', 'Vale1Km - evento ERA5']", site)
+        progresso = (ROOT / "scripts/progresso.sh").read_text(encoding="utf-8")
+        self.assertIn("${VALE1KM_PROGRESS_TAG:-vale1km}", progresso)
+        self.assertIn("VALE1KM_PROGRESS_TAG: vale1km-evento", fluxo)
+        self.assertNotIn("vale1km-evento", diario)
 
 
 if __name__ == "__main__":

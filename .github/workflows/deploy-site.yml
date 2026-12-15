@@ -173,7 +173,9 @@ jobs:
           )"
             echo "Pós-processamento: $INIT; janela $INI até $FIM; mapas a cada $PASSO h."
             export VALE1KM_INIT="$INIT"
-            bash scripts/progresso.sh 85 "WRF terminou. Gerando mapas e sondagens"
+            if [[ "${WORKFLOW_NAME}" != "Vale1Km - evento ERA5" ]]; then
+              bash scripts/progresso.sh 85 "WRF terminou. Gerando mapas e sondagens"
+            fi
             python -m pip install --disable-pip-version-check --requirement .github/requirements/wrf.txt
             DESTINO=site/resultados
             EVENTO=0
@@ -197,8 +199,8 @@ jobs:
           (out / "manifest.json").write_bytes(data)
           names = set()
           for t in doc.get("tempos", []):
-              names.update((t.get("mapas") or {}).values())
-              names.update((t.get("sondagens") or {}).values())
+              for key in ("mapas", "sondagens", "sondagens_csv", "sondagens_csv_completo"):
+                  names.update((t.get(key) or {}).values())
               if t.get("grade"): names.add(t["grade"])
           if not doc.get("tempos") or not names: raise SystemExit("Não há rodada do dia publicada para preservar.")
           for name in names:
@@ -271,8 +273,8 @@ jobs:
           (out / "manifest.json").write_bytes(data)
           names = set()
           for t in doc.get("tempos", []):
-              names.update((t.get("mapas") or {}).values())
-              names.update((t.get("sondagens") or {}).values())
+              for key in ("mapas", "sondagens", "sondagens_csv", "sondagens_csv_completo"):
+                  names.update((t.get(key) or {}).values())
               if t.get("grade"): names.add(t["grade"])
           if not doc.get("tempos") or not names: raise SystemExit("Não há rodada publicada para preservar.")
           for name in names:

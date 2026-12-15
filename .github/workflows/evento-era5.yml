@@ -48,6 +48,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VALE1KM_INIT: ${{ inputs.ini }}
+      VALE1KM_PROGRESS_TAG: vale1km-evento
     steps:
       - uses: actions/checkout@v4
 
