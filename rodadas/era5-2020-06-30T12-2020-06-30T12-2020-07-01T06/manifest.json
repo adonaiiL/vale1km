@@ -1,0 +1,1179 @@
+{
+ "modelo": "Vale1Km",
+ "init": "2020-06-30T12",
+ "resolucao_km": 1,
+ "uh_limiar": -100.0,
+ "vetores": {
+  "municipios": 53,
+  "rodovias": 0
+ },
+ "parametros": [
+  {
+   "chave": "rf",
+   "rotulo": "Refletividade"
+  },
+  {
+   "chave": "ws",
+   "rotulo": "Ventos"
+  },
+  {
+   "chave": "gust",
+   "rotulo": "Rajada máx."
+  },
+  {
+   "chave": "wu",
+   "rotulo": "Corrente ascendente"
+  },
+  {
+   "chave": "wd",
+   "rotulo": "Corrente descendente"
+  },
+  {
+   "chave": "wm",
+   "rotulo": "W média"
+  },
+  {
+   "chave": "gr",
+   "rotulo": "Graupel integrado"
+  },
+  {
+   "chave": "hail",
+   "rotulo": "Granizo estimado"
+  },
+  {
+   "chave": "t2",
+   "rotulo": "Temperatura"
+  },
+  {
+   "chave": "rh",
+   "rotulo": "Umidade"
+  },
+  {
+   "chave": "pr",
+   "rotulo": "Precip. acumulada"
+  },
+  {
+   "chave": "td",
+   "rotulo": "Ponto de orvalho"
+  },
+  {
+   "chave": "fr",
+   "rotulo": "Geada"
+  },
+  {
+   "chave": "ml",
+   "rotulo": "MLCAPE"
+  },
+  {
+   "chave": "mu",
+   "rotulo": "MUCAPE"
+  },
+  {
+   "chave": "mc",
+   "rotulo": "MLCIN"
+  },
+  {
+   "chave": "uc",
+   "rotulo": "MUCIN"
+  },
+  {
+   "chave": "sr1",
+   "rotulo": "SRH 0-1 km"
+  },
+  {
+   "chave": "sr3",
+   "rotulo": "SRH 0-3 km"
+  },
+  {
+   "chave": "pr1",
+   "rotulo": "Precip. 1h"
+  },
+  {
+   "chave": "brnsh",
+   "rotulo": "BRN shear"
+  },
+  {
+   "chave": "sc",
+   "rotulo": "SCP fixo"
+  },
+  {
+   "chave": "vo",
+   "rotulo": "Vorticidade 850 hPa"
+  },
+  {
+   "chave": "sn",
+   "rotulo": "Neve acumulada"
+  },
+  {
+   "chave": "sh",
+   "rotulo": "Cisalhamento"
+  },
+  {
+   "chave": "hd",
+   "rotulo": "Hodomap"
+  }
+ ],
+ "pontos": {
+  "A": {
+   "nome": "Adonai",
+   "lat": -26.91468,
+   "lon": -49.07622
+  },
+  "F": {
+   "nome": "Fabrício",
+   "lat": -26.760251,
+   "lon": -49.184348
+  },
+  "K": {
+   "nome": "Kelvin",
+   "lat": -26.675419,
+   "lon": -49.184906
+  },
+  "Ko": {
+   "nome": "Komprão",
+   "lat": -26.706956,
+   "lon": -49.162766
+  }
+ },
+ "tempos": [
+  {
+   "utc": "2020-06-30T12",
+   "brt": "2020-06-30T09",
+   "mapas": {
+    "rf": "rf_2020063012.webp",
+    "ws": "ws_2020063012.webp",
+    "t2": "t2_2020063012.webp",
+    "rh": "rh_2020063012.webp",
+    "pr": "pr_2020063012.webp",
+    "td": "td_2020063012.webp",
+    "fr": "fr_2020063012.webp",
+    "ml": "ml_2020063012.webp",
+    "mu": "mu_2020063012.webp",
+    "mc": "mc_2020063012.webp",
+    "uc": "uc_2020063012.webp",
+    "sr1": "sr1_2020063012.webp",
+    "sr3": "sr3_2020063012.webp",
+    "pr1": "pr1_2020063012.webp",
+    "sc": "sc_2020063012.webp",
+    "brnsh": "brnsh_2020063012.webp",
+    "vo": "vo_2020063012.webp",
+    "sn": "sn_2020063012.webp",
+    "sh": "sh_2020063012.webp",
+    "hd": "hd_2020063012.webp",
+    "gust": "gust_2020063012.webp",
+    "wu": "wu_2020063012.webp",
+    "wd": "wd_2020063012.webp",
+    "wm": "wm_2020063012.webp",
+    "gr": "gr_2020063012.webp",
+    "hail": "hail_2020063012.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063012.webp",
+    "F": "sond_F_2020063012.webp",
+    "K": "sond_K_2020063012.webp",
+    "Ko": "sond_Ko_2020063012.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063012.csv",
+    "F": "sond_F_2020063012.csv",
+    "K": "sond_K_2020063012.csv",
+    "Ko": "sond_Ko_2020063012.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063012_completo.csv",
+    "F": "sond_F_2020063012_completo.csv",
+    "K": "sond_K_2020063012_completo.csv",
+    "Ko": "sond_Ko_2020063012_completo.csv"
+   },
+   "grade": "grade_2020063012.json"
+  },
+  {
+   "utc": "2020-06-30T13",
+   "brt": "2020-06-30T10",
+   "mapas": {
+    "rf": "rf_2020063013.webp",
+    "ws": "ws_2020063013.webp",
+    "t2": "t2_2020063013.webp",
+    "rh": "rh_2020063013.webp",
+    "pr": "pr_2020063013.webp",
+    "td": "td_2020063013.webp",
+    "fr": "fr_2020063013.webp",
+    "ml": "ml_2020063013.webp",
+    "mu": "mu_2020063013.webp",
+    "mc": "mc_2020063013.webp",
+    "uc": "uc_2020063013.webp",
+    "sr1": "sr1_2020063013.webp",
+    "sr3": "sr3_2020063013.webp",
+    "pr1": "pr1_2020063013.webp",
+    "sc": "sc_2020063013.webp",
+    "brnsh": "brnsh_2020063013.webp",
+    "vo": "vo_2020063013.webp",
+    "sn": "sn_2020063013.webp",
+    "sh": "sh_2020063013.webp",
+    "hd": "hd_2020063013.webp",
+    "gust": "gust_2020063013.webp",
+    "wu": "wu_2020063013.webp",
+    "wd": "wd_2020063013.webp",
+    "wm": "wm_2020063013.webp",
+    "gr": "gr_2020063013.webp",
+    "hail": "hail_2020063013.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063013.webp",
+    "F": "sond_F_2020063013.webp",
+    "K": "sond_K_2020063013.webp",
+    "Ko": "sond_Ko_2020063013.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063013.csv",
+    "F": "sond_F_2020063013.csv",
+    "K": "sond_K_2020063013.csv",
+    "Ko": "sond_Ko_2020063013.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063013_completo.csv",
+    "F": "sond_F_2020063013_completo.csv",
+    "K": "sond_K_2020063013_completo.csv",
+    "Ko": "sond_Ko_2020063013_completo.csv"
+   },
+   "grade": "grade_2020063013.json"
+  },
+  {
+   "utc": "2020-06-30T14",
+   "brt": "2020-06-30T11",
+   "mapas": {
+    "rf": "rf_2020063014.webp",
+    "ws": "ws_2020063014.webp",
+    "t2": "t2_2020063014.webp",
+    "rh": "rh_2020063014.webp",
+    "pr": "pr_2020063014.webp",
+    "td": "td_2020063014.webp",
+    "fr": "fr_2020063014.webp",
+    "ml": "ml_2020063014.webp",
+    "mu": "mu_2020063014.webp",
+    "mc": "mc_2020063014.webp",
+    "uc": "uc_2020063014.webp",
+    "sr1": "sr1_2020063014.webp",
+    "sr3": "sr3_2020063014.webp",
+    "pr1": "pr1_2020063014.webp",
+    "sc": "sc_2020063014.webp",
+    "brnsh": "brnsh_2020063014.webp",
+    "vo": "vo_2020063014.webp",
+    "sn": "sn_2020063014.webp",
+    "sh": "sh_2020063014.webp",
+    "hd": "hd_2020063014.webp",
+    "gust": "gust_2020063014.webp",
+    "wu": "wu_2020063014.webp",
+    "wd": "wd_2020063014.webp",
+    "wm": "wm_2020063014.webp",
+    "gr": "gr_2020063014.webp",
+    "hail": "hail_2020063014.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063014.webp",
+    "F": "sond_F_2020063014.webp",
+    "K": "sond_K_2020063014.webp",
+    "Ko": "sond_Ko_2020063014.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063014.csv",
+    "F": "sond_F_2020063014.csv",
+    "K": "sond_K_2020063014.csv",
+    "Ko": "sond_Ko_2020063014.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063014_completo.csv",
+    "F": "sond_F_2020063014_completo.csv",
+    "K": "sond_K_2020063014_completo.csv",
+    "Ko": "sond_Ko_2020063014_completo.csv"
+   },
+   "grade": "grade_2020063014.json"
+  },
+  {
+   "utc": "2020-06-30T15",
+   "brt": "2020-06-30T12",
+   "mapas": {
+    "rf": "rf_2020063015.webp",
+    "ws": "ws_2020063015.webp",
+    "t2": "t2_2020063015.webp",
+    "rh": "rh_2020063015.webp",
+    "pr": "pr_2020063015.webp",
+    "td": "td_2020063015.webp",
+    "fr": "fr_2020063015.webp",
+    "ml": "ml_2020063015.webp",
+    "mu": "mu_2020063015.webp",
+    "mc": "mc_2020063015.webp",
+    "uc": "uc_2020063015.webp",
+    "sr1": "sr1_2020063015.webp",
+    "sr3": "sr3_2020063015.webp",
+    "pr1": "pr1_2020063015.webp",
+    "sc": "sc_2020063015.webp",
+    "brnsh": "brnsh_2020063015.webp",
+    "vo": "vo_2020063015.webp",
+    "sn": "sn_2020063015.webp",
+    "sh": "sh_2020063015.webp",
+    "hd": "hd_2020063015.webp",
+    "gust": "gust_2020063015.webp",
+    "wu": "wu_2020063015.webp",
+    "wd": "wd_2020063015.webp",
+    "wm": "wm_2020063015.webp",
+    "gr": "gr_2020063015.webp",
+    "hail": "hail_2020063015.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063015.webp",
+    "F": "sond_F_2020063015.webp",
+    "K": "sond_K_2020063015.webp",
+    "Ko": "sond_Ko_2020063015.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063015.csv",
+    "F": "sond_F_2020063015.csv",
+    "K": "sond_K_2020063015.csv",
+    "Ko": "sond_Ko_2020063015.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063015_completo.csv",
+    "F": "sond_F_2020063015_completo.csv",
+    "K": "sond_K_2020063015_completo.csv",
+    "Ko": "sond_Ko_2020063015_completo.csv"
+   },
+   "grade": "grade_2020063015.json"
+  },
+  {
+   "utc": "2020-06-30T16",
+   "brt": "2020-06-30T13",
+   "mapas": {
+    "rf": "rf_2020063016.webp",
+    "ws": "ws_2020063016.webp",
+    "t2": "t2_2020063016.webp",
+    "rh": "rh_2020063016.webp",
+    "pr": "pr_2020063016.webp",
+    "td": "td_2020063016.webp",
+    "fr": "fr_2020063016.webp",
+    "ml": "ml_2020063016.webp",
+    "mu": "mu_2020063016.webp",
+    "mc": "mc_2020063016.webp",
+    "uc": "uc_2020063016.webp",
+    "sr1": "sr1_2020063016.webp",
+    "sr3": "sr3_2020063016.webp",
+    "pr1": "pr1_2020063016.webp",
+    "sc": "sc_2020063016.webp",
+    "brnsh": "brnsh_2020063016.webp",
+    "vo": "vo_2020063016.webp",
+    "sn": "sn_2020063016.webp",
+    "sh": "sh_2020063016.webp",
+    "hd": "hd_2020063016.webp",
+    "gust": "gust_2020063016.webp",
+    "wu": "wu_2020063016.webp",
+    "wd": "wd_2020063016.webp",
+    "wm": "wm_2020063016.webp",
+    "gr": "gr_2020063016.webp",
+    "hail": "hail_2020063016.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063016.webp",
+    "F": "sond_F_2020063016.webp",
+    "K": "sond_K_2020063016.webp",
+    "Ko": "sond_Ko_2020063016.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063016.csv",
+    "F": "sond_F_2020063016.csv",
+    "K": "sond_K_2020063016.csv",
+    "Ko": "sond_Ko_2020063016.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063016_completo.csv",
+    "F": "sond_F_2020063016_completo.csv",
+    "K": "sond_K_2020063016_completo.csv",
+    "Ko": "sond_Ko_2020063016_completo.csv"
+   },
+   "grade": "grade_2020063016.json"
+  },
+  {
+   "utc": "2020-06-30T17",
+   "brt": "2020-06-30T14",
+   "mapas": {
+    "rf": "rf_2020063017.webp",
+    "ws": "ws_2020063017.webp",
+    "t2": "t2_2020063017.webp",
+    "rh": "rh_2020063017.webp",
+    "pr": "pr_2020063017.webp",
+    "td": "td_2020063017.webp",
+    "fr": "fr_2020063017.webp",
+    "ml": "ml_2020063017.webp",
+    "mu": "mu_2020063017.webp",
+    "mc": "mc_2020063017.webp",
+    "uc": "uc_2020063017.webp",
+    "sr1": "sr1_2020063017.webp",
+    "sr3": "sr3_2020063017.webp",
+    "pr1": "pr1_2020063017.webp",
+    "sc": "sc_2020063017.webp",
+    "brnsh": "brnsh_2020063017.webp",
+    "vo": "vo_2020063017.webp",
+    "sn": "sn_2020063017.webp",
+    "sh": "sh_2020063017.webp",
+    "hd": "hd_2020063017.webp",
+    "gust": "gust_2020063017.webp",
+    "wu": "wu_2020063017.webp",
+    "wd": "wd_2020063017.webp",
+    "wm": "wm_2020063017.webp",
+    "gr": "gr_2020063017.webp",
+    "hail": "hail_2020063017.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063017.webp",
+    "F": "sond_F_2020063017.webp",
+    "K": "sond_K_2020063017.webp",
+    "Ko": "sond_Ko_2020063017.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063017.csv",
+    "F": "sond_F_2020063017.csv",
+    "K": "sond_K_2020063017.csv",
+    "Ko": "sond_Ko_2020063017.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063017_completo.csv",
+    "F": "sond_F_2020063017_completo.csv",
+    "K": "sond_K_2020063017_completo.csv",
+    "Ko": "sond_Ko_2020063017_completo.csv"
+   },
+   "grade": "grade_2020063017.json"
+  },
+  {
+   "utc": "2020-06-30T18",
+   "brt": "2020-06-30T15",
+   "mapas": {
+    "rf": "rf_2020063018.webp",
+    "ws": "ws_2020063018.webp",
+    "t2": "t2_2020063018.webp",
+    "rh": "rh_2020063018.webp",
+    "pr": "pr_2020063018.webp",
+    "td": "td_2020063018.webp",
+    "fr": "fr_2020063018.webp",
+    "ml": "ml_2020063018.webp",
+    "mu": "mu_2020063018.webp",
+    "mc": "mc_2020063018.webp",
+    "uc": "uc_2020063018.webp",
+    "sr1": "sr1_2020063018.webp",
+    "sr3": "sr3_2020063018.webp",
+    "pr1": "pr1_2020063018.webp",
+    "sc": "sc_2020063018.webp",
+    "brnsh": "brnsh_2020063018.webp",
+    "vo": "vo_2020063018.webp",
+    "sn": "sn_2020063018.webp",
+    "sh": "sh_2020063018.webp",
+    "hd": "hd_2020063018.webp",
+    "gust": "gust_2020063018.webp",
+    "wu": "wu_2020063018.webp",
+    "wd": "wd_2020063018.webp",
+    "wm": "wm_2020063018.webp",
+    "gr": "gr_2020063018.webp",
+    "hail": "hail_2020063018.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063018.webp",
+    "F": "sond_F_2020063018.webp",
+    "K": "sond_K_2020063018.webp",
+    "Ko": "sond_Ko_2020063018.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063018.csv",
+    "F": "sond_F_2020063018.csv",
+    "K": "sond_K_2020063018.csv",
+    "Ko": "sond_Ko_2020063018.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063018_completo.csv",
+    "F": "sond_F_2020063018_completo.csv",
+    "K": "sond_K_2020063018_completo.csv",
+    "Ko": "sond_Ko_2020063018_completo.csv"
+   },
+   "grade": "grade_2020063018.json"
+  },
+  {
+   "utc": "2020-06-30T19",
+   "brt": "2020-06-30T16",
+   "mapas": {
+    "rf": "rf_2020063019.webp",
+    "ws": "ws_2020063019.webp",
+    "t2": "t2_2020063019.webp",
+    "rh": "rh_2020063019.webp",
+    "pr": "pr_2020063019.webp",
+    "td": "td_2020063019.webp",
+    "fr": "fr_2020063019.webp",
+    "ml": "ml_2020063019.webp",
+    "mu": "mu_2020063019.webp",
+    "mc": "mc_2020063019.webp",
+    "uc": "uc_2020063019.webp",
+    "sr1": "sr1_2020063019.webp",
+    "sr3": "sr3_2020063019.webp",
+    "pr1": "pr1_2020063019.webp",
+    "sc": "sc_2020063019.webp",
+    "brnsh": "brnsh_2020063019.webp",
+    "vo": "vo_2020063019.webp",
+    "sn": "sn_2020063019.webp",
+    "sh": "sh_2020063019.webp",
+    "hd": "hd_2020063019.webp",
+    "gust": "gust_2020063019.webp",
+    "wu": "wu_2020063019.webp",
+    "wd": "wd_2020063019.webp",
+    "wm": "wm_2020063019.webp",
+    "gr": "gr_2020063019.webp",
+    "hail": "hail_2020063019.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063019.webp",
+    "F": "sond_F_2020063019.webp",
+    "K": "sond_K_2020063019.webp",
+    "Ko": "sond_Ko_2020063019.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063019.csv",
+    "F": "sond_F_2020063019.csv",
+    "K": "sond_K_2020063019.csv",
+    "Ko": "sond_Ko_2020063019.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063019_completo.csv",
+    "F": "sond_F_2020063019_completo.csv",
+    "K": "sond_K_2020063019_completo.csv",
+    "Ko": "sond_Ko_2020063019_completo.csv"
+   },
+   "grade": "grade_2020063019.json"
+  },
+  {
+   "utc": "2020-06-30T20",
+   "brt": "2020-06-30T17",
+   "mapas": {
+    "rf": "rf_2020063020.webp",
+    "ws": "ws_2020063020.webp",
+    "t2": "t2_2020063020.webp",
+    "rh": "rh_2020063020.webp",
+    "pr": "pr_2020063020.webp",
+    "td": "td_2020063020.webp",
+    "fr": "fr_2020063020.webp",
+    "ml": "ml_2020063020.webp",
+    "mu": "mu_2020063020.webp",
+    "mc": "mc_2020063020.webp",
+    "uc": "uc_2020063020.webp",
+    "sr1": "sr1_2020063020.webp",
+    "sr3": "sr3_2020063020.webp",
+    "pr1": "pr1_2020063020.webp",
+    "sc": "sc_2020063020.webp",
+    "brnsh": "brnsh_2020063020.webp",
+    "vo": "vo_2020063020.webp",
+    "sn": "sn_2020063020.webp",
+    "sh": "sh_2020063020.webp",
+    "hd": "hd_2020063020.webp",
+    "gust": "gust_2020063020.webp",
+    "wu": "wu_2020063020.webp",
+    "wd": "wd_2020063020.webp",
+    "wm": "wm_2020063020.webp",
+    "gr": "gr_2020063020.webp",
+    "hail": "hail_2020063020.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063020.webp",
+    "F": "sond_F_2020063020.webp",
+    "K": "sond_K_2020063020.webp",
+    "Ko": "sond_Ko_2020063020.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063020.csv",
+    "F": "sond_F_2020063020.csv",
+    "K": "sond_K_2020063020.csv",
+    "Ko": "sond_Ko_2020063020.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063020_completo.csv",
+    "F": "sond_F_2020063020_completo.csv",
+    "K": "sond_K_2020063020_completo.csv",
+    "Ko": "sond_Ko_2020063020_completo.csv"
+   },
+   "grade": "grade_2020063020.json"
+  },
+  {
+   "utc": "2020-06-30T21",
+   "brt": "2020-06-30T18",
+   "mapas": {
+    "rf": "rf_2020063021.webp",
+    "ws": "ws_2020063021.webp",
+    "t2": "t2_2020063021.webp",
+    "rh": "rh_2020063021.webp",
+    "pr": "pr_2020063021.webp",
+    "td": "td_2020063021.webp",
+    "fr": "fr_2020063021.webp",
+    "ml": "ml_2020063021.webp",
+    "mu": "mu_2020063021.webp",
+    "mc": "mc_2020063021.webp",
+    "uc": "uc_2020063021.webp",
+    "sr1": "sr1_2020063021.webp",
+    "sr3": "sr3_2020063021.webp",
+    "pr1": "pr1_2020063021.webp",
+    "sc": "sc_2020063021.webp",
+    "brnsh": "brnsh_2020063021.webp",
+    "vo": "vo_2020063021.webp",
+    "sn": "sn_2020063021.webp",
+    "sh": "sh_2020063021.webp",
+    "hd": "hd_2020063021.webp",
+    "gust": "gust_2020063021.webp",
+    "wu": "wu_2020063021.webp",
+    "wd": "wd_2020063021.webp",
+    "wm": "wm_2020063021.webp",
+    "gr": "gr_2020063021.webp",
+    "hail": "hail_2020063021.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063021.webp",
+    "F": "sond_F_2020063021.webp",
+    "K": "sond_K_2020063021.webp",
+    "Ko": "sond_Ko_2020063021.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063021.csv",
+    "F": "sond_F_2020063021.csv",
+    "K": "sond_K_2020063021.csv",
+    "Ko": "sond_Ko_2020063021.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063021_completo.csv",
+    "F": "sond_F_2020063021_completo.csv",
+    "K": "sond_K_2020063021_completo.csv",
+    "Ko": "sond_Ko_2020063021_completo.csv"
+   },
+   "grade": "grade_2020063021.json"
+  },
+  {
+   "utc": "2020-06-30T22",
+   "brt": "2020-06-30T19",
+   "mapas": {
+    "rf": "rf_2020063022.webp",
+    "ws": "ws_2020063022.webp",
+    "t2": "t2_2020063022.webp",
+    "rh": "rh_2020063022.webp",
+    "pr": "pr_2020063022.webp",
+    "td": "td_2020063022.webp",
+    "fr": "fr_2020063022.webp",
+    "ml": "ml_2020063022.webp",
+    "mu": "mu_2020063022.webp",
+    "mc": "mc_2020063022.webp",
+    "uc": "uc_2020063022.webp",
+    "sr1": "sr1_2020063022.webp",
+    "sr3": "sr3_2020063022.webp",
+    "pr1": "pr1_2020063022.webp",
+    "sc": "sc_2020063022.webp",
+    "brnsh": "brnsh_2020063022.webp",
+    "vo": "vo_2020063022.webp",
+    "sn": "sn_2020063022.webp",
+    "sh": "sh_2020063022.webp",
+    "hd": "hd_2020063022.webp",
+    "gust": "gust_2020063022.webp",
+    "wu": "wu_2020063022.webp",
+    "wd": "wd_2020063022.webp",
+    "wm": "wm_2020063022.webp",
+    "gr": "gr_2020063022.webp",
+    "hail": "hail_2020063022.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063022.webp",
+    "F": "sond_F_2020063022.webp",
+    "K": "sond_K_2020063022.webp",
+    "Ko": "sond_Ko_2020063022.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063022.csv",
+    "F": "sond_F_2020063022.csv",
+    "K": "sond_K_2020063022.csv",
+    "Ko": "sond_Ko_2020063022.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063022_completo.csv",
+    "F": "sond_F_2020063022_completo.csv",
+    "K": "sond_K_2020063022_completo.csv",
+    "Ko": "sond_Ko_2020063022_completo.csv"
+   },
+   "grade": "grade_2020063022.json"
+  },
+  {
+   "utc": "2020-06-30T23",
+   "brt": "2020-06-30T20",
+   "mapas": {
+    "rf": "rf_2020063023.webp",
+    "ws": "ws_2020063023.webp",
+    "t2": "t2_2020063023.webp",
+    "rh": "rh_2020063023.webp",
+    "pr": "pr_2020063023.webp",
+    "td": "td_2020063023.webp",
+    "fr": "fr_2020063023.webp",
+    "ml": "ml_2020063023.webp",
+    "mu": "mu_2020063023.webp",
+    "mc": "mc_2020063023.webp",
+    "uc": "uc_2020063023.webp",
+    "sr1": "sr1_2020063023.webp",
+    "sr3": "sr3_2020063023.webp",
+    "pr1": "pr1_2020063023.webp",
+    "sc": "sc_2020063023.webp",
+    "brnsh": "brnsh_2020063023.webp",
+    "vo": "vo_2020063023.webp",
+    "sn": "sn_2020063023.webp",
+    "sh": "sh_2020063023.webp",
+    "hd": "hd_2020063023.webp",
+    "gust": "gust_2020063023.webp",
+    "wu": "wu_2020063023.webp",
+    "wd": "wd_2020063023.webp",
+    "wm": "wm_2020063023.webp",
+    "gr": "gr_2020063023.webp",
+    "hail": "hail_2020063023.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020063023.webp",
+    "F": "sond_F_2020063023.webp",
+    "K": "sond_K_2020063023.webp",
+    "Ko": "sond_Ko_2020063023.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020063023.csv",
+    "F": "sond_F_2020063023.csv",
+    "K": "sond_K_2020063023.csv",
+    "Ko": "sond_Ko_2020063023.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020063023_completo.csv",
+    "F": "sond_F_2020063023_completo.csv",
+    "K": "sond_K_2020063023_completo.csv",
+    "Ko": "sond_Ko_2020063023_completo.csv"
+   },
+   "grade": "grade_2020063023.json"
+  },
+  {
+   "utc": "2020-07-01T00",
+   "brt": "2020-06-30T21",
+   "mapas": {
+    "rf": "rf_2020070100.webp",
+    "ws": "ws_2020070100.webp",
+    "t2": "t2_2020070100.webp",
+    "rh": "rh_2020070100.webp",
+    "pr": "pr_2020070100.webp",
+    "td": "td_2020070100.webp",
+    "fr": "fr_2020070100.webp",
+    "ml": "ml_2020070100.webp",
+    "mu": "mu_2020070100.webp",
+    "mc": "mc_2020070100.webp",
+    "uc": "uc_2020070100.webp",
+    "sr1": "sr1_2020070100.webp",
+    "sr3": "sr3_2020070100.webp",
+    "pr1": "pr1_2020070100.webp",
+    "sc": "sc_2020070100.webp",
+    "brnsh": "brnsh_2020070100.webp",
+    "vo": "vo_2020070100.webp",
+    "sn": "sn_2020070100.webp",
+    "sh": "sh_2020070100.webp",
+    "hd": "hd_2020070100.webp",
+    "gust": "gust_2020070100.webp",
+    "wu": "wu_2020070100.webp",
+    "wd": "wd_2020070100.webp",
+    "wm": "wm_2020070100.webp",
+    "gr": "gr_2020070100.webp",
+    "hail": "hail_2020070100.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070100.webp",
+    "F": "sond_F_2020070100.webp",
+    "K": "sond_K_2020070100.webp",
+    "Ko": "sond_Ko_2020070100.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070100.csv",
+    "F": "sond_F_2020070100.csv",
+    "K": "sond_K_2020070100.csv",
+    "Ko": "sond_Ko_2020070100.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070100_completo.csv",
+    "F": "sond_F_2020070100_completo.csv",
+    "K": "sond_K_2020070100_completo.csv",
+    "Ko": "sond_Ko_2020070100_completo.csv"
+   },
+   "grade": "grade_2020070100.json"
+  },
+  {
+   "utc": "2020-07-01T01",
+   "brt": "2020-06-30T22",
+   "mapas": {
+    "rf": "rf_2020070101.webp",
+    "ws": "ws_2020070101.webp",
+    "t2": "t2_2020070101.webp",
+    "rh": "rh_2020070101.webp",
+    "pr": "pr_2020070101.webp",
+    "td": "td_2020070101.webp",
+    "fr": "fr_2020070101.webp",
+    "ml": "ml_2020070101.webp",
+    "mu": "mu_2020070101.webp",
+    "mc": "mc_2020070101.webp",
+    "uc": "uc_2020070101.webp",
+    "sr1": "sr1_2020070101.webp",
+    "sr3": "sr3_2020070101.webp",
+    "pr1": "pr1_2020070101.webp",
+    "sc": "sc_2020070101.webp",
+    "brnsh": "brnsh_2020070101.webp",
+    "vo": "vo_2020070101.webp",
+    "sn": "sn_2020070101.webp",
+    "sh": "sh_2020070101.webp",
+    "hd": "hd_2020070101.webp",
+    "gust": "gust_2020070101.webp",
+    "wu": "wu_2020070101.webp",
+    "wd": "wd_2020070101.webp",
+    "wm": "wm_2020070101.webp",
+    "gr": "gr_2020070101.webp",
+    "hail": "hail_2020070101.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070101.webp",
+    "F": "sond_F_2020070101.webp",
+    "K": "sond_K_2020070101.webp",
+    "Ko": "sond_Ko_2020070101.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070101.csv",
+    "F": "sond_F_2020070101.csv",
+    "K": "sond_K_2020070101.csv",
+    "Ko": "sond_Ko_2020070101.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070101_completo.csv",
+    "F": "sond_F_2020070101_completo.csv",
+    "K": "sond_K_2020070101_completo.csv",
+    "Ko": "sond_Ko_2020070101_completo.csv"
+   },
+   "grade": "grade_2020070101.json"
+  },
+  {
+   "utc": "2020-07-01T02",
+   "brt": "2020-06-30T23",
+   "mapas": {
+    "rf": "rf_2020070102.webp",
+    "ws": "ws_2020070102.webp",
+    "t2": "t2_2020070102.webp",
+    "rh": "rh_2020070102.webp",
+    "pr": "pr_2020070102.webp",
+    "td": "td_2020070102.webp",
+    "fr": "fr_2020070102.webp",
+    "ml": "ml_2020070102.webp",
+    "mu": "mu_2020070102.webp",
+    "mc": "mc_2020070102.webp",
+    "uc": "uc_2020070102.webp",
+    "sr1": "sr1_2020070102.webp",
+    "sr3": "sr3_2020070102.webp",
+    "pr1": "pr1_2020070102.webp",
+    "sc": "sc_2020070102.webp",
+    "brnsh": "brnsh_2020070102.webp",
+    "vo": "vo_2020070102.webp",
+    "sn": "sn_2020070102.webp",
+    "sh": "sh_2020070102.webp",
+    "hd": "hd_2020070102.webp",
+    "gust": "gust_2020070102.webp",
+    "wu": "wu_2020070102.webp",
+    "wd": "wd_2020070102.webp",
+    "wm": "wm_2020070102.webp",
+    "gr": "gr_2020070102.webp",
+    "hail": "hail_2020070102.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070102.webp",
+    "F": "sond_F_2020070102.webp",
+    "K": "sond_K_2020070102.webp",
+    "Ko": "sond_Ko_2020070102.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070102.csv",
+    "F": "sond_F_2020070102.csv",
+    "K": "sond_K_2020070102.csv",
+    "Ko": "sond_Ko_2020070102.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070102_completo.csv",
+    "F": "sond_F_2020070102_completo.csv",
+    "K": "sond_K_2020070102_completo.csv",
+    "Ko": "sond_Ko_2020070102_completo.csv"
+   },
+   "grade": "grade_2020070102.json"
+  },
+  {
+   "utc": "2020-07-01T03",
+   "brt": "2020-07-01T00",
+   "mapas": {
+    "rf": "rf_2020070103.webp",
+    "ws": "ws_2020070103.webp",
+    "t2": "t2_2020070103.webp",
+    "rh": "rh_2020070103.webp",
+    "pr": "pr_2020070103.webp",
+    "td": "td_2020070103.webp",
+    "fr": "fr_2020070103.webp",
+    "ml": "ml_2020070103.webp",
+    "mu": "mu_2020070103.webp",
+    "mc": "mc_2020070103.webp",
+    "uc": "uc_2020070103.webp",
+    "sr1": "sr1_2020070103.webp",
+    "sr3": "sr3_2020070103.webp",
+    "pr1": "pr1_2020070103.webp",
+    "sc": "sc_2020070103.webp",
+    "brnsh": "brnsh_2020070103.webp",
+    "vo": "vo_2020070103.webp",
+    "sn": "sn_2020070103.webp",
+    "sh": "sh_2020070103.webp",
+    "hd": "hd_2020070103.webp",
+    "gust": "gust_2020070103.webp",
+    "wu": "wu_2020070103.webp",
+    "wd": "wd_2020070103.webp",
+    "wm": "wm_2020070103.webp",
+    "gr": "gr_2020070103.webp",
+    "hail": "hail_2020070103.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070103.webp",
+    "F": "sond_F_2020070103.webp",
+    "K": "sond_K_2020070103.webp",
+    "Ko": "sond_Ko_2020070103.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070103.csv",
+    "F": "sond_F_2020070103.csv",
+    "K": "sond_K_2020070103.csv",
+    "Ko": "sond_Ko_2020070103.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070103_completo.csv",
+    "F": "sond_F_2020070103_completo.csv",
+    "K": "sond_K_2020070103_completo.csv",
+    "Ko": "sond_Ko_2020070103_completo.csv"
+   },
+   "grade": "grade_2020070103.json"
+  },
+  {
+   "utc": "2020-07-01T04",
+   "brt": "2020-07-01T01",
+   "mapas": {
+    "rf": "rf_2020070104.webp",
+    "ws": "ws_2020070104.webp",
+    "t2": "t2_2020070104.webp",
+    "rh": "rh_2020070104.webp",
+    "pr": "pr_2020070104.webp",
+    "td": "td_2020070104.webp",
+    "fr": "fr_2020070104.webp",
+    "ml": "ml_2020070104.webp",
+    "mu": "mu_2020070104.webp",
+    "mc": "mc_2020070104.webp",
+    "uc": "uc_2020070104.webp",
+    "sr1": "sr1_2020070104.webp",
+    "sr3": "sr3_2020070104.webp",
+    "pr1": "pr1_2020070104.webp",
+    "sc": "sc_2020070104.webp",
+    "brnsh": "brnsh_2020070104.webp",
+    "vo": "vo_2020070104.webp",
+    "sn": "sn_2020070104.webp",
+    "sh": "sh_2020070104.webp",
+    "hd": "hd_2020070104.webp",
+    "gust": "gust_2020070104.webp",
+    "wu": "wu_2020070104.webp",
+    "wd": "wd_2020070104.webp",
+    "wm": "wm_2020070104.webp",
+    "gr": "gr_2020070104.webp",
+    "hail": "hail_2020070104.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070104.webp",
+    "F": "sond_F_2020070104.webp",
+    "K": "sond_K_2020070104.webp",
+    "Ko": "sond_Ko_2020070104.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070104.csv",
+    "F": "sond_F_2020070104.csv",
+    "K": "sond_K_2020070104.csv",
+    "Ko": "sond_Ko_2020070104.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070104_completo.csv",
+    "F": "sond_F_2020070104_completo.csv",
+    "K": "sond_K_2020070104_completo.csv",
+    "Ko": "sond_Ko_2020070104_completo.csv"
+   },
+   "grade": "grade_2020070104.json"
+  },
+  {
+   "utc": "2020-07-01T05",
+   "brt": "2020-07-01T02",
+   "mapas": {
+    "rf": "rf_2020070105.webp",
+    "ws": "ws_2020070105.webp",
+    "t2": "t2_2020070105.webp",
+    "rh": "rh_2020070105.webp",
+    "pr": "pr_2020070105.webp",
+    "td": "td_2020070105.webp",
+    "fr": "fr_2020070105.webp",
+    "ml": "ml_2020070105.webp",
+    "mu": "mu_2020070105.webp",
+    "mc": "mc_2020070105.webp",
+    "uc": "uc_2020070105.webp",
+    "sr1": "sr1_2020070105.webp",
+    "sr3": "sr3_2020070105.webp",
+    "pr1": "pr1_2020070105.webp",
+    "sc": "sc_2020070105.webp",
+    "brnsh": "brnsh_2020070105.webp",
+    "vo": "vo_2020070105.webp",
+    "sn": "sn_2020070105.webp",
+    "sh": "sh_2020070105.webp",
+    "hd": "hd_2020070105.webp",
+    "gust": "gust_2020070105.webp",
+    "wu": "wu_2020070105.webp",
+    "wd": "wd_2020070105.webp",
+    "wm": "wm_2020070105.webp",
+    "gr": "gr_2020070105.webp",
+    "hail": "hail_2020070105.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070105.webp",
+    "F": "sond_F_2020070105.webp",
+    "K": "sond_K_2020070105.webp",
+    "Ko": "sond_Ko_2020070105.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070105.csv",
+    "F": "sond_F_2020070105.csv",
+    "K": "sond_K_2020070105.csv",
+    "Ko": "sond_Ko_2020070105.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070105_completo.csv",
+    "F": "sond_F_2020070105_completo.csv",
+    "K": "sond_K_2020070105_completo.csv",
+    "Ko": "sond_Ko_2020070105_completo.csv"
+   },
+   "grade": "grade_2020070105.json"
+  },
+  {
+   "utc": "2020-07-01T06",
+   "brt": "2020-07-01T03",
+   "mapas": {
+    "rf": "rf_2020070106.webp",
+    "ws": "ws_2020070106.webp",
+    "t2": "t2_2020070106.webp",
+    "rh": "rh_2020070106.webp",
+    "pr": "pr_2020070106.webp",
+    "td": "td_2020070106.webp",
+    "fr": "fr_2020070106.webp",
+    "ml": "ml_2020070106.webp",
+    "mu": "mu_2020070106.webp",
+    "mc": "mc_2020070106.webp",
+    "uc": "uc_2020070106.webp",
+    "sr1": "sr1_2020070106.webp",
+    "sr3": "sr3_2020070106.webp",
+    "pr1": "pr1_2020070106.webp",
+    "sc": "sc_2020070106.webp",
+    "brnsh": "brnsh_2020070106.webp",
+    "vo": "vo_2020070106.webp",
+    "sn": "sn_2020070106.webp",
+    "sh": "sh_2020070106.webp",
+    "hd": "hd_2020070106.webp",
+    "gust": "gust_2020070106.webp",
+    "wu": "wu_2020070106.webp",
+    "wd": "wd_2020070106.webp",
+    "wm": "wm_2020070106.webp",
+    "gr": "gr_2020070106.webp",
+    "hail": "hail_2020070106.webp"
+   },
+   "sondagens": {
+    "A": "sond_A_2020070106.webp",
+    "F": "sond_F_2020070106.webp",
+    "K": "sond_K_2020070106.webp",
+    "Ko": "sond_Ko_2020070106.webp"
+   },
+   "sondagens_csv": {
+    "A": "sond_A_2020070106.csv",
+    "F": "sond_F_2020070106.csv",
+    "K": "sond_K_2020070106.csv",
+    "Ko": "sond_Ko_2020070106.csv"
+   },
+   "sondagens_csv_completo": {
+    "A": "sond_A_2020070106_completo.csv",
+    "F": "sond_F_2020070106_completo.csv",
+    "K": "sond_K_2020070106_completo.csv",
+    "Ko": "sond_Ko_2020070106_completo.csv"
+   },
+   "grade": "grade_2020070106.json"
+  }
+ ],
+ "falhas": [],
+ "geom": {
+  "W": 2295,
+  "H": 1904,
+  "x0": 20,
+  "y0": 196,
+  "w": 1985,
+  "h": 1557.1849712463793,
+  "lon0": -49.5450439453125,
+  "lon1": -48.6949462890625,
+  "lat0": -27.12725067138672,
+  "lat1": -26.53215789794922
+ },
+ "paineis": {
+  "sn": [
+   [
+    200.0,
+    262.0,
+    742.5,
+    582.5
+   ],
+   [
+    1352.5,
+    262.0,
+    742.5,
+    582.5
+   ],
+   [
+    200.0,
+    1064.5,
+    742.5,
+    582.5
+   ],
+   [
+    1352.5,
+    1064.5,
+    742.5,
+    582.5
+   ]
+  ],
+  "sh": [
+   [
+    200.0,
+    262.0,
+    742.5,
+    582.5
+   ],
+   [
+    1352.5,
+    262.0,
+    742.5,
+    582.5
+   ],
+   [
+    200.0,
+    1064.5,
+    742.5,
+    582.5
+   ],
+   [
+    1352.5,
+    1064.5,
+    742.5,
+    582.5
+   ]
+  ]
+ },
+ "source_run_id": 49696272297,
+ "fonte": "ERA5",
+ "arquivo_id": "era5-2020-06-30T12-2020-06-30T12-2020-07-01T06"
+}
