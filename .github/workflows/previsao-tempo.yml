@@ -1,14 +1,6 @@
-name: Vale1Km - previsão de curto prazo
+name: Vale1Km - análise observacional sob demanda
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/atualizar_previsao.py'
-      - '.github/requirements/forecast.txt'
-      - '.github/workflows/previsao-tempo.yml'
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:

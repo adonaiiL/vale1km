@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'previsao.html'
       - 'wrf.html'
       - 'previsao.js'
       - 'estacoes.html'
@@ -384,12 +385,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           test -s index.html
+          test -s previsao.html
           test -s wrf.html
           test -s previsao.js
           test -s viewer.js
           test -s estacoes.html
           test -s site/resultados/manifest.json
           cp index.html site/index.html
+          cp previsao.html site/previsao.html
           cp wrf.html site/wrf.html
           cp previsao.js site/previsao.js
           cp viewer.js site/viewer.js
