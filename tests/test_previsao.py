@@ -80,6 +80,13 @@ class ForecastRulesTests(unittest.TestCase):
         self.assertEqual(len(slots), 7)
         self.assertEqual([s["time_label"] for s in slots], ["Agora", "+1 h", "+2 h", "+3 h", "+4 h", "+5 h", "+6 h"])
 
+    def test_forecast_requests_two_days_to_cover_after_midnight(self):
+        from unittest.mock import patch
+        city = {"lat": -26.9, "lon": -49.0}
+        with patch.object(forecast, "get_json", return_value={}) as mocked:
+            forecast.fetch_forecast(city)
+        self.assertEqual(mocked.call_args.kwargs["params"]["forecast_days"], 2)
+
     def test_weather_codes_and_precipitation(self):
         self.assertEqual(forecast.symbol_for(0, 0, 0, 0, 0, 0, 1), "clear")
         self.assertEqual(forecast.symbol_for(3, 0, 0, 0, 0, 95, 1), "cloudy")
