@@ -76,16 +76,22 @@ def stac_search(collection: str, bbox, start: datetime, end: datetime, limit=120
         "limit": limit,
     }
     try:
-        response = session.post(STAC + "/search", json=body, timeout=20)
+        response = session.post(STAC + "/search", json=body, timeout=24)
         response.raise_for_status()
         obj = response.json()
-        return obj.get("features", [])
-    except (requests.RequestException, ValueError):
+        features = obj.get("features", [])
+        print(f"[STAC] {collection}: {len(features)} item(ns) via POST /search", flush=True)
+        return features
+    except (requests.RequestException, ValueError) as post_error:
+        print(f"[STAC] POST /search falhou para {collection}: {post_error}", flush=True)
         # Fallback para a rota items da coleção quando POST /search estiver indisponível.
         try:
             params = {"bbox": ",".join(map(str, bbox)), "datetime": body["datetime"], "limit": limit}
-            return get_json(STAC + "/collections/" + collection + "/items", params=params).get("features", [])
-        except (requests.RequestException, ValueError):
+            features = get_json(STAC + "/collections/" + collection + "/items", params=params).get("features", [])
+            print(f"[STAC] {collection}: {len(features)} item(ns) via GET /items", flush=True)
+            return features
+        except (requests.RequestException, ValueError) as get_error:
+            print(f"[STAC] GET /items também falhou para {collection}: {get_error}", flush=True)
             return []
 
 
@@ -168,30 +174,54 @@ def radar_grid(asset_bytes: bytes, item, city):
 
 
 def analyze_radar(now: datetime):
-    start = now - timedelta(minutes=45)
-    items = stac_search("br-weather-radar-cappi-1", [-51.0, -29.5, -47.0, -25.0], start, now, 160)
+    # Consulta uma janela maior para distinguir um radar atrasado de uma fonte sem dados.
+    # Somente as três varreduras mais recentes por estação são baixadas.
+    start = now - timedelta(minutes=120)
+    items = stac_search("br-weather-radar-cappi-1", [-51.0, -29.5, -47.0, -25.0], start, now, 200)
     items = [i for i in items if radar_allowed(i)]
-    frames = []
+    dated = []
     for item in items:
         observed = parse_time(item.get("properties", {}).get("datetime"))
         age = age_minutes(observed, now)
-        if age is None or age > 45:
-            continue
+        if observed is not None and age is not None and age <= 125:
+            dated.append((observed, age, item))
+    if not dated:
+        detail = "Catálogo INPE sem item recente dos radares SDC/SC solicitados"
+        print("[RADAR] Nenhum item SDC/SC com radar Lontras, Morro da Igreja ou Joinville na janela de 120 min.", flush=True)
+        empty = {k: {"rain_confirmed": False, "peak_dbz": None, "radars_with_echo": [],
+                     "fresh_echo_scans": 0, "radar_fresh": False} for k in CITIES}
+        return empty, {"status": "unavailable", "age_min": None, "observed_at": None, "detail": detail}
+
+    latest_observed, latest_age, _ = max(dated, key=lambda x: x[0])
+    by_station = {}
+    for observed, age, item in dated:
+        if age <= 45:
+            by_station.setdefault(radar_name(item), []).append((observed, age, item))
+    selected = []
+    for station, scans in by_station.items():
+        scans.sort(key=lambda x: x[0])
+        selected.extend(scans[-3:])
+    print(f"[RADAR] {len(items)} item(ns) de estações selecionadas; {len(selected)} varredura(s) CAPPI para leitura.", flush=True)
+
+    frames = []
+    for observed, age, item in selected:
         assets = item.get("assets", {})
         asset = assets.get("cappi3km") or assets.get("cappi15l")
         if not asset or not asset.get("href"):
             continue
         try:
-            response = session.get(asset["href"], timeout=22)
+            response = session.get(asset["href"], timeout=24)
             response.raise_for_status()
             payload = response.content
             if len(payload) > 80_000_000:
+                print(f"[RADAR] Asset grande demais, ignorado: {radar_name(item)} ({len(payload)} bytes).", flush=True)
                 continue
             samples = {}
             for key, city in CITIES.items():
                 samples[key] = radar_grid(payload, item, city)
             frames.append({"radar": radar_name(item), "time": observed, "age": age, "samples": samples})
-        except (requests.RequestException, OSError, ValueError, RuntimeError):
+        except (requests.RequestException, OSError, ValueError, RuntimeError) as exc:
+            print(f"[RADAR] Falha ao ler CAPPI de {radar_name(item)}: {exc}", flush=True)
             continue
 
     per_city = {}
@@ -205,7 +235,7 @@ def analyze_radar(now: datetime):
         peaks, fresh_hits, names = [], 0, []
         covered_fresh = False
         for name, scans in by_radar.items():
-            scans.sort(key=lambda x: x["time"] or datetime.min.replace(tzinfo=timezone.utc))
+            scans.sort(key=lambda x: x["time"])
             fresh = [x for x in scans if x["age"] <= RADAR_MAX_AGE]
             covered_fresh = covered_fresh or bool(fresh)
             hits = [x for x in fresh if x["echo"]]
@@ -228,14 +258,21 @@ def analyze_radar(now: datetime):
             "radar_fresh": covered_fresh,
         }
 
-    latest = max((f["time"] for f in frames if f["time"]), default=None)
-    age = age_minutes(latest, now)
-    sensor_names = sorted({f["radar"] for f in frames})
-    status = "fresh" if age is not None and age <= RADAR_MAX_AGE else ("stale" if latest else "unavailable")
-    return per_city, {"status": status, "age_min": round(age, 1) if age is not None else None,
-                      "observed_at": latest.isoformat() if latest else None,
-                      "detail": ("CAPPI válido " + age_text(age) + " · " + (", ".join(sensor_names) or "sem radar reconhecido"))
-                                if status == "fresh" else "Sem varredura CAPPI recente e validada"}
+    sensor_names = sorted({radar_name(item) for _, _, item in dated})
+    if not frames:
+        status = "error" if latest_age <= RADAR_MAX_AGE else "stale"
+        detail = "CAPPI recente listado, mas nenhum arquivo pôde ser analisado" if status == "error" else "Última varredura CAPPI atrasada; não usada"
+    else:
+        status = "fresh" if latest_age <= RADAR_MAX_AGE else "stale"
+        detail = ("CAPPI " + age_text(latest_age) + " · " + (", ".join(sensor_names) or "radar SDC/SC"))
+        if status != "fresh":
+            detail = "Última varredura CAPPI " + age_text(latest_age) + "; não usada como condição atual"
+    return per_city, {
+        "status": status,
+        "age_min": round(latest_age, 1),
+        "observed_at": latest_observed.isoformat(),
+        "detail": detail,
+    }
 
 
 def age_text(age):
@@ -243,22 +280,27 @@ def age_text(age):
 
 
 def analyze_satellite(now: datetime):
-    start = now - timedelta(minutes=55)
-    items = stac_search("GOES19-L2-CMI-1", [-51.0, -29.5, -47.0, -25.0], start, now, 12)
-    candidates = []
+    # Mantém histórico suficiente para rotular com precisão "atrasado".
+    start = now - timedelta(minutes=180)
+    items = stac_search("GOES19-L2-CMI-1", [-51.0, -29.5, -47.0, -25.0], start, now, 24)
+    dated = []
     for item in items:
         observed = parse_time(item.get("properties", {}).get("datetime"))
-        if observed and "B13" in item.get("assets", {}):
-            candidates.append((observed, item))
-    if not candidates:
-        return {}, {"status": "unavailable", "age_min": None, "detail": "Sem imagem GOES-19 recente"}
-    observed, item = max(candidates, key=lambda x: x[0])
+        if observed is not None:
+            dated.append((observed, item))
+    if not dated:
+        return {}, {"status": "unavailable", "age_min": None, "detail": "Catálogo GOES-19 sem imagem na janela de 3 h"}
+    with_b13 = [(observed, item) for observed, item in dated if "B13" in item.get("assets", {})]
+    if not with_b13:
+        return {}, {"status": "error", "age_min": None, "detail": "Itens GOES-19 encontrados, mas sem asset B13"}
+    observed, item = max(with_b13, key=lambda x: x[0])
     age = age_minutes(observed, now)
     if age is None or age > SAT_MAX_AGE:
         return {}, {"status": "stale", "age_min": round(age, 1) if age is not None else None,
-                    "detail": "Imagem GOES-19 atrasada; não usada"}
+                    "observed_at": observed.isoformat(), "detail": "Imagem GOES-19 atrasada; não usada"}
+
     try:
-        response = session.get(item["assets"]["B13"]["href"], timeout=25)
+        response = session.get(item["assets"]["B13"]["href"], timeout=30)
         response.raise_for_status()
         with Dataset("inmemory", mode="r", memory=response.content) as ds:
             temp_var = find_var(ds, ("CMI", "CMI_C13", "brightness_temperature"))
@@ -293,7 +335,9 @@ def analyze_satellite(now: datetime):
             return result, {"status": "fresh", "age_min": round(age, 1), "observed_at": observed.isoformat(),
                             "detail": "GOES-19 B13 " + age_text(age) + " · topo de nuvens"}
     except Exception as exc:
-        return {}, {"status": "error", "age_min": round(age, 1), "detail": "Imagem recebida, mas análise indisponível"}
+        print(f"[SATÉLITE] Falha ao analisar GOES-19 B13: {exc}", flush=True)
+        return {}, {"status": "error", "age_min": round(age, 1), "observed_at": observed.isoformat(),
+                    "detail": "Imagem recente recebida, mas análise B13 indisponível"}
 
 
 def analyze_simepar(now: datetime):
@@ -325,7 +369,7 @@ def fetch_forecast(city):
     params = {
         "latitude": city["lat"], "longitude": city["lon"],
         "hourly": "weather_code,precipitation_probability,precipitation,rain,showers,cloud_cover,is_day",
-        "forecast_days": 1, "timezone": "America/Sao_Paulo",
+        "forecast_days": 2, "timezone": "America/Sao_Paulo",
     }
     return get_json("https://api.open-meteo.com/v1/forecast", params=params, timeout=16)
 
@@ -406,13 +450,15 @@ def main():
     now_local = now.astimezone(LOCAL_TZ)
     try:
         radar_city, radar_source = analyze_radar(now)
-    except Exception:
-        radar_city = {k: {"rain_confirmed": False, "peak_dbz": None, "radars_with_echo": [], "fresh_echo_scans": 0}
-                      for k in CITIES}
+    except Exception as exc:
+        print(f"[RADAR] Falha geral na análise CAPPI: {exc}", flush=True)
+        radar_city = {k: {"rain_confirmed": False, "peak_dbz": None, "radars_with_echo": [],
+                          "fresh_echo_scans": 0, "radar_fresh": False} for k in CITIES}
         radar_source = {"status": "error", "age_min": None, "detail": "Análise de radar indisponível"}
     try:
         satellite_city, satellite_source = analyze_satellite(now)
-    except Exception:
+    except Exception as exc:
+        print(f"[SATÉLITE] Falha geral na análise GOES-19: {exc}", flush=True)
         satellite_city = {}
         satellite_source = {"status": "error", "age_min": None, "detail": "Análise de satélite indisponível"}
     try:
@@ -428,7 +474,10 @@ def main():
         try:
             nwp = fetch_forecast(city)
             slots = forecast_slots(nwp, now, radar, satellite_city.get(key))
-        except Exception:
+            if len(slots) != 7 or any(slot.get("icon") == "unknown" for slot in slots):
+                nwp_source = {"status": "stale", "detail": "Open-Meteo não forneceu os sete horários completos"}
+        except Exception as exc:
+            print(f"[PREVISÃO] Falha Open-Meteo para {city['name']}: {exc}", flush=True)
             slots = [{"time_label": "Agora" if i == 0 else f"+{i} h", "icon": "unknown"} for i in range(7)]
             nwp_source = {"status": "error", "detail": "Previsão horária indisponível"}
         output_cities[key] = {"name": city["name"], "slots": slots}
