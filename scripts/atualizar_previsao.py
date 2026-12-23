@@ -177,8 +177,16 @@ def analyze_radar(now: datetime):
     # Consulta uma janela maior para distinguir um radar atrasado de uma fonte sem dados.
     # Somente as três varreduras mais recentes por estação são baixadas.
     start = now - timedelta(minutes=120)
-    items = stac_search("br-weather-radar-cappi-1", [-51.0, -29.5, -47.0, -25.0], start, now, 200)
-    items = [i for i in items if radar_allowed(i)]
+    raw_items = stac_search("br-weather-radar-cappi-1", [-51.0, -29.5, -47.0, -25.0], start, now, 200)
+    metadata = sorted({
+        (str(i.get("properties", {}).get("owner", "")),
+         radar_name(i),
+         str(i.get("properties", {}).get("datetime", "")))
+        for i in raw_items
+    })
+    print("[RADAR] Metadados STAC (owner, radar, datetime): " +
+          json.dumps(metadata[:60], ensure_ascii=False), flush=True)
+    items = [i for i in raw_items if radar_allowed(i)]
     dated = []
     for item in items:
         observed = parse_time(item.get("properties", {}).get("datetime"))
@@ -346,22 +354,33 @@ def analyze_simepar(now: datetime):
         response = session.get(url, timeout=12, headers={"Cache-Control": "no-cache"})
         response.raise_for_status()
         last_modified = response.headers.get("Last-Modified")
-        observed = parsedate_to_datetime(last_modified).astimezone(timezone.utc) if last_modified else None
-        age = age_minutes(observed, now)
-        if age is None:
-            return {"status": "unknown", "age_min": None, "detail": "Imagem disponível, horário de varredura não confirmado"}
-        if age > SIMEPAR_MAX_AGE:
-            return {"status": "stale", "age_min": round(age, 1), "detail": "Mosaico atrasado; não usado como confirmação"}
+        server_age = None
+        if last_modified:
+            try:
+                server_time = parsedate_to_datetime(last_modified).astimezone(timezone.utc)
+                server_age = age_minutes(server_time, now)
+            except (TypeError, ValueError, OverflowError):
+                server_age = None
         rgb = np.asarray(Image.open(io.BytesIO(response.content)).convert("RGB"), dtype=np.uint8)
-        # Máscara ampla de ecos coloridos do radar; não tenta localizar chuva por cidade
-        # porque o mosaico de pré-visualização não fornece georreferenciamento pixel a pixel.
+        # Máscara ampla de cores de eco para uma checagem regional.
+        # O JPEG não traz georreferenciamento pixel a pixel nesta rota.
         r, g, b = rgb[..., 0].astype(int), rgb[..., 1].astype(int), rgb[..., 2].astype(int)
         green_echo = (g > 125) & (g > r * 1.45) & (g > b * 1.25)
         warm_echo = (r > 175) & (g > 65) & (g < 190) & (b > 80)
         fraction = float(np.mean(green_echo | warm_echo))
-        return {"status": "fresh", "age_min": round(age, 1), "regional_echo_fraction": round(fraction, 4),
-                "detail": "Mosaico regional " + age_text(age) + " · ecos em " + str(round(fraction * 100, 2)) + "% da imagem"}
-    except Exception:
+        # Last-Modified indica a alteração/entrega do arquivo no servidor, não
+        # necessariamente o horário da varredura impresso dentro da imagem.
+        # Sem validar o timestamp embutido, nunca marcamos o mosaico como fresco.
+        return {
+            "status": "unknown",
+            "age_min": None,
+            "server_modified_age_min": round(server_age, 1) if server_age is not None else None,
+            "regional_echo_fraction": round(fraction, 4),
+            "detail": "Imagem do mosaico recebida; horário da varredura não validado · ecos regionais estimados em "
+                      + str(round(fraction * 100, 2)) + "% da imagem",
+        }
+    except Exception as exc:
+        print(f"[SIMEPAR] Falha ao carregar/analisar mosaico: {exc}", flush=True)
         return {"status": "unavailable", "age_min": None, "detail": "Mosaico indisponível"}
 
 

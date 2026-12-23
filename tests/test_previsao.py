@@ -1,5 +1,6 @@
 import sys
 import unittest
+import io
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -86,6 +87,25 @@ class ForecastRulesTests(unittest.TestCase):
         with patch.object(forecast, "get_json", return_value={}) as mocked:
             forecast.fetch_forecast(city)
         self.assertEqual(mocked.call_args.kwargs["params"]["forecast_days"], 2)
+
+    def test_simepar_does_not_treat_http_last_modified_as_scan_time(self):
+        from unittest.mock import Mock, patch
+        from PIL import Image
+
+        image_buffer = io.BytesIO()
+        Image.new("RGB", (12, 12), (0, 0, 0)).save(image_buffer, format="JPEG")
+        response = Mock()
+        response.headers = {"Last-Modified": "Tue, 22 Dec 2026 23:15:00 GMT"}
+        response.content = image_buffer.getvalue()
+        response.raise_for_status.return_value = None
+        now = datetime(2026, 12, 23, 2, 19, tzinfo=timezone.utc)
+
+        with patch.object(forecast.session, "get", return_value=response):
+            result = forecast.analyze_simepar(now)
+
+        self.assertEqual(result["status"], "unknown")
+        self.assertIsNone(result["age_min"])
+        self.assertIn("horário da varredura não validado", result["detail"])
 
     def test_weather_codes_and_precipitation(self):
         self.assertEqual(forecast.symbol_for(0, 0, 0, 0, 0, 0, 1), "clear")
