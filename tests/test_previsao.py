@@ -107,6 +107,30 @@ class ForecastRulesTests(unittest.TestCase):
         self.assertIsNone(result["age_min"])
         self.assertIn("horário da varredura não validado", result["detail"])
 
+    def test_morro_da_igreja_is_accepted_under_decea(self):
+        item = {
+            "id": "radar-morroigreja-cappi",
+            "properties": {"owner": "DECEA", "radar": "MorroIgreja"},
+        }
+        self.assertTrue(forecast.radar_allowed(item))
+
+    def test_morro_da_igreja_rejects_unexpected_operator(self):
+        item = {
+            "id": "radar-morroigreja-cappi",
+            "properties": {"owner": "CEMADEN", "radar": "MorroIgreja"},
+        }
+        self.assertFalse(forecast.radar_allowed(item))
+
+    def test_lontras_and_joinville_still_require_sdc_sc(self):
+        for station in ("Lontras", "Joinville"):
+            with self.subTest(station=station):
+                item = {"id": "radar-" + station.lower(),
+                        "properties": {"owner": "SDC/SC", "radar": station}}
+                wrong = {"id": "radar-" + station.lower(),
+                         "properties": {"owner": "DECEA", "radar": station}}
+                self.assertTrue(forecast.radar_allowed(item))
+                self.assertFalse(forecast.radar_allowed(wrong))
+
     def test_weather_codes_and_precipitation(self):
         self.assertEqual(forecast.symbol_for(0, 0, 0, 0, 0, 0, 1), "clear")
         self.assertEqual(forecast.symbol_for(3, 0, 0, 0, 0, 95, 1), "cloudy")
