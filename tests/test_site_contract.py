@@ -39,7 +39,7 @@ class SiteMarkup(HTMLParser):
 class SiteContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.html = (ROOT / "index.html").read_text(encoding="utf-8")
+        cls.html = (ROOT / "wrf.html").read_text(encoding="utf-8")
         cls.js = (ROOT / "viewer.js").read_text(encoding="utf-8")
         cls.parser = SiteMarkup()
         cls.parser.feed(cls.html)
@@ -65,6 +65,15 @@ class SiteContractTests(unittest.TestCase):
         self.assertRegex(self.html, r"@media\s*\(min-width:\s*981px\)")
         self.assertRegex(self.html, r"@media\s*\(max-width:\s*980px\)")
         self.assertIn("prefers-reduced-motion", self.html)
+
+    def test_homepage_has_two_city_forecast_and_responsive_menu(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="timeline-blumenau"', html)
+        self.assertIn('id="timeline-pomerode"', html)
+        self.assertIn('href="wrf.html"', html)
+        self.assertIn('href="estacoes.html"', html)
+        self.assertIn("max-width:560px", html)
+        self.assertIn("previsao.js", html)
 
     def test_github_token_is_not_persisted(self):
         self.assertNotRegex(self.js, r"remember\(['\"]tk['\"]")
