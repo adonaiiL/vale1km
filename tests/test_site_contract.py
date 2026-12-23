@@ -67,13 +67,22 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", self.html)
 
     def test_homepage_has_two_city_forecast_and_responsive_menu(self):
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        html = (ROOT / "previsao.html").read_text(encoding="utf-8")
         self.assertIn('id="timeline-blumenau"', html)
         self.assertIn('id="timeline-pomerode"', html)
         self.assertIn('href="wrf.html"', html)
         self.assertIn('href="estacoes.html"', html)
         self.assertIn("max-width:560px", html)
         self.assertIn("previsao.js", html)
+        self.assertIn("30 minutos", html)
+
+    def test_site_root_opens_wrf_and_forecast_loads_on_demand(self):
+        root = (ROOT / "index.html").read_text(encoding="utf-8")
+        forecast_script = (ROOT / "previsao.js").read_text(encoding="utf-8")
+        self.assertIn('window.location.replace("wrf.html")', root)
+        self.assertIn("SLOT_COUNT = 13", forecast_script)
+        self.assertIn("HALF_HOUR_MS", forecast_script)
+        self.assertNotIn("setInterval(", forecast_script)
 
     def test_github_token_is_not_persisted(self):
         self.assertNotRegex(self.js, r"remember\(['\"]tk['\"]")
