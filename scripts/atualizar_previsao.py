@@ -101,12 +101,20 @@ def radar_name(item) -> str:
 
 
 def radar_allowed(item) -> bool:
+    """Aceita somente as estações pedidas, sob seus operadores conhecidos no catálogo INPE."""
     p = item.get("properties", {})
     owner = norm(p.get("owner", ""))
     name = norm(radar_name(item))
-    is_sc = owner in ("sdcsc", "defesacivildesantacatarina") or "sdcsc" in owner
-    is_named = any(token in name for token in RADAR_NAMES)
-    return is_sc and is_named
+    operadores = {
+        "lontras": {"sdcsc", "defesacivildesantacatarina"},
+        "joinville": {"sdcsc", "defesacivildesantacatarina"},
+        # O catálogo do INPE publica Morro da Igreja sob o operador DECEA.
+        "morroigreja": {"decea"},
+    }
+    for station, allowed_owners in operadores.items():
+        if station in name:
+            return owner in allowed_owners
+    return False
 
 
 def find_var(ds, choices):
