@@ -84,6 +84,17 @@ class SiteContractTests(unittest.TestCase):
         self.assertIn("HALF_HOUR_MS", forecast_script)
         self.assertNotIn("setInterval(", forecast_script)
 
+    def test_observations_are_queried_live_and_simepar_stamp_is_visible(self):
+        forecast_html = (ROOT / "previsao.html").read_text(encoding="utf-8")
+        forecast_script = (ROOT / "previsao.js").read_text(encoding="utf-8")
+        self.assertIn('id="simepar-image"', forecast_html)
+        self.assertIn("br-weather-radar-cappi-1", forecast_script)
+        self.assertIn("GOES19-L2-CMI-1", forecast_script)
+        self.assertIn("product1.jpeg", forecast_script)
+        self.assertIn("/collections/", forecast_script)
+        self.assertNotIn("OBSERVATIONS_URL", forecast_script)
+        self.assertNotIn("raw.githubusercontent.com/adonaiiL/vale1km/previsao/data/previsao.json", forecast_script)
+
     def test_github_token_is_not_persisted(self):
         self.assertNotRegex(self.js, r"remember\(['\"]tk['\"]")
         self.assertNotRegex(self.js, r"(localStorage|sessionStorage)\.setItem\(['\"]token")

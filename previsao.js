@@ -2,7 +2,12 @@
 "use strict";
 
 const API = "https://api.open-meteo.com/v1/forecast";
-const OBSERVATIONS_URL = "https://raw.githubusercontent.com/adonaiiL/vale1km/previsao/data/previsao.json";
+const STAC_ROOT = "https://data.inpe.br/bdc/stac/v1";
+const SIMEPAR_IMAGE_URL = "https://lb01.simepar.br/riak/pgw-radar/product1.jpeg";
+const RADAR_COLLECTION = "br-weather-radar-cappi-1";
+const GOES_COLLECTION = "GOES19-L2-CMI-1";
+const RADAR_FRESH_MIN = 22;
+const SATELLITE_FRESH_MIN = 25;
 const HALF_HOUR_MS = 30 * 60 * 1000;
 const SLOT_COUNT = 13;
 const TIME_ZONE = "America/Sao_Paulo";
@@ -161,58 +166,177 @@ function renderCity(key, slots) {
   }).join("");
 }
 
-function ageMinutes(source, generatedAt) {
-  if (!source) return null;
-  const observedAt = Date.parse(source.observed_at || "");
-  if (Number.isFinite(observedAt)) return Math.max(0, (Date.now() - observedAt) / 60000);
-  const savedAge = Number(source.age_min);
-  const generated = Date.parse(generatedAt || "");
-  if (Number.isFinite(savedAge) && Number.isFinite(generated)) {
-    return Math.max(0, savedAge + (Date.now() - generated) / 60000);
-  }
-  return null;
+function parseObservationTime(item) {
+  const value = item?.properties?.datetime || item?.datetime;
+  const timestamp = Date.parse(value || "");
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function ageMinutes(timestamp) {
+  return timestamp === null ? null : Math.max(0, (Date.now() - timestamp) / 60000);
 }
 
 function ageText(age) {
   if (age === null || !Number.isFinite(age)) return "idade não confirmada";
   const minutes = Math.max(0, Math.round(age));
-  return minutes <= 1 ? "há 1 min" : "há " + minutes + " min";
+  if (minutes < 60) return minutes <= 1 ? "há 1 min" : "há " + minutes + " min";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? "há " + hours + " h " + rest + " min" : "há " + hours + " h";
 }
 
-function renderSource(key, source, generatedAt, maxAge) {
+function localDateTime(timestamp) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).format(new Date(timestamp)) + " BRT";
+}
+
+function setSource(key, status, detail) {
   const node = $("source-" + key);
-  if (!source) {
-    node.className = "source bad";
-    node.querySelector("span").textContent = "Nenhuma análise armazenada.";
-    return;
-  }
-  const age = ageMinutes(source, generatedAt);
-  let status = source.status || "unknown";
-  if (status === "fresh" && maxAge !== null && (age === null || age > maxAge)) status = "stale";
+  if (!node) return;
   node.className = "source " + (
     status === "fresh" ? "ok" :
     status === "stale" ? "warn" :
     status === "error" || status === "unavailable" ? "bad" : ""
   );
-  let detail = source.detail || "Estado da fonte não confirmado.";
-  if (status === "fresh") detail = "Observação recente · " + ageText(age);
-  else if (status === "stale") detail = "Dados atrasados (" + ageText(age) + "); descartados como condição atual.";
   node.querySelector("span").textContent = detail;
 }
 
-async function loadObservations() {
+function normalizeName(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+async function fetchStacItems(collection, now, minutesBack, limit) {
+  const url = new URL(
+    STAC_ROOT + "/collections/" + encodeURIComponent(collection) + "/items"
+  );
+  url.searchParams.set("bbox", "-51,-29.5,-47,-25");
+  url.searchParams.set(
+    "datetime",
+    new Date(now - minutesBack * 60000).toISOString() + "/" + new Date(now).toISOString()
+  );
+  url.searchParams.set("limit", String(limit));
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 18000);
   try {
-    const response = await fetch(OBSERVATIONS_URL + "?v=" + Date.now(), { cache: "no-store" });
-    if (!response.ok) throw new Error("HTTP " + response.status);
+    const response = await fetch(url.toString(), {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error("Catálogo INPE respondeu HTTP " + response.status);
     const data = await response.json();
-    renderSource("radar", data.sources && data.sources.radar, data.generated_at, 22);
-    renderSource("satellite", data.sources && data.sources.satellite, data.generated_at, 25);
-    renderSource("simepar", data.sources && data.sources.simepar, data.generated_at, null);
-  } catch (_) {
-    renderSource("radar", null, null, 22);
-    renderSource("satellite", null, null, 25);
-    renderSource("simepar", null, null, null);
+    if (Array.isArray(data.features)) return data.features;
+    if (Array.isArray(data.items)) return data.items;
+    return [];
+  } finally {
+    clearTimeout(timeout);
   }
+}
+
+const RADARS = [
+  { key: "lontras", aliases: ["lontras"], label: "Lontras", owner: ["sdcsc", "defesacivildesantacatarina"] },
+  { key: "morroigreja", aliases: ["morroigreja", "morrodaigreja"], label: "Morro da Igreja", owner: ["decea"] },
+  { key: "joinville", aliases: ["joinville"], label: "Joinville", owner: ["sdcsc", "defesacivildesantacatarina"] }
+];
+
+function radarItemMatches(item, radar) {
+  const properties = item?.properties || {};
+  const owner = normalizeName(properties.owner);
+  const name = normalizeName(properties.radar || properties.station || item?.id);
+  const assetNames = Object.keys(item?.assets || {}).map(normalizeName);
+  return radar.aliases.some(alias => name.includes(alias)) &&
+    radar.owner.includes(owner) &&
+    assetNames.some(name => ["cappi3km", "cappi15l", "thumbnail"].includes(name));
+}
+
+async function loadRadarMetadata() {
+  try {
+    const now = Date.now();
+    const items = await fetchStacItems(RADAR_COLLECTION, now, 180, 200);
+    const latest = RADARS.map(radar => {
+      const match = items.filter(item => radarItemMatches(item, radar))
+        .map(item => ({ timestamp: parseObservationTime(item) }))
+        .filter(item => item.timestamp !== null)
+        .sort((a, b) => b.timestamp - a.timestamp)[0];
+      return { ...radar, timestamp: match?.timestamp ?? null };
+    });
+    const details = latest.map(item => {
+      if (item.timestamp === null) return item.label + ": sem varredura catalogada na janela";
+      const age = ageMinutes(item.timestamp);
+      return item.label + ": " + localDateTime(item.timestamp) + " (" + ageText(age) + ")";
+    });
+    const present = latest.filter(item => item.timestamp !== null);
+    if (!present.length) {
+      setSource("radar", "unavailable", "Nenhuma varredura dos três radares encontrada nos últimos 180 min.");
+      return;
+    }
+    const freshestAge = Math.min(...present.map(item => ageMinutes(item.timestamp)));
+    const status = freshestAge <= RADAR_FRESH_MIN ? "fresh" : "stale";
+    setSource("radar", status, details.join(" · "));
+  } catch (error) {
+    setSource(
+      "radar", "error",
+      "Falha ao consultar o catálogo STAC do INPE. O snapshot antigo não será usado como atual. (" +
+        (error?.name === "AbortError" ? "tempo esgotado" : error.message) + ")"
+    );
+  }
+}
+
+async function loadSatelliteMetadata() {
+  try {
+    const now = Date.now();
+    const items = await fetchStacItems(GOES_COLLECTION, now, 180, 48);
+    const latest = items
+      .filter(item => Object.keys(item?.assets || {}).some(key => normalizeName(key) === "b13"))
+      .map(item => parseObservationTime(item))
+      .filter(timestamp => timestamp !== null)
+      .sort((a, b) => b - a)[0] ?? null;
+    if (latest === null) {
+      setSource("satellite", "unavailable", "Nenhuma imagem GOES-19 com canal B13 encontrada nos últimos 180 min.");
+      return;
+    }
+    const age = ageMinutes(latest);
+    const status = age <= SATELLITE_FRESH_MIN ? "fresh" : "stale";
+    setSource(
+      "satellite", status,
+      "Último GOES-19 B13: " + localDateTime(latest) + " (" + ageText(age) + "). Canal infravermelho para temperatura do topo das nuvens."
+    );
+  } catch (error) {
+    setSource(
+      "satellite", "error",
+      "Falha ao consultar o catálogo GOES-19 do INPE. O snapshot antigo não será usado como atual. (" +
+        (error?.name === "AbortError" ? "tempo esgotado" : error.message) + ")"
+    );
+  }
+}
+
+function loadSimeparImage() {
+  const image = $("simepar-image");
+  const status = $("simepar-image-status");
+  image.addEventListener("load", () => {
+    setSource(
+      "simepar", "unknown",
+      "Imagem recebida ao abrir a página. A hora da varredura está impressa no rodapé da imagem."
+    );
+    status.textContent =
+      "Imagem carregada diretamente do SIMEPAR. O carimbo no canto inferior esquerdo indica o horário da varredura em Brasília, não o horário de download.";
+  }, { once: true });
+  image.addEventListener("error", () => {
+    setSource("simepar", "error", "Não foi possível carregar a imagem atual do SIMEPAR.");
+    status.textContent = "Imagem indisponível nesta consulta. Consulte a página oficial do SIMEPAR.";
+  }, { once: true });
+  image.src = SIMEPAR_IMAGE_URL + "?v=" + Date.now();
+}
+
+async function loadObservations() {
+  setSource("radar", "", "Consultando horários das varreduras diretamente no INPE…");
+  setSource("satellite", "", "Consultando a última aquisição GOES-19 diretamente no INPE…");
+  setSource("simepar", "", "Carregando mosaico atual…");
+  loadSimeparImage();
+  await Promise.all([loadRadarMetadata(), loadSatelliteMetadata()]);
 }
 
 function setupTheme() {

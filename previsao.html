@@ -77,6 +77,16 @@ h1{margin:0;font-size:clamp(24px,4vw,34px);letter-spacing:-1px;line-height:1.1}
  .source{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.simepar-panel{margin-top:16px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.simepar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.simepar-head h2{margin:0;font-size:16px}
+.simepar-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.simepar-head a{color:var(--accent);font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}
+.simepar-frame{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-height:150px;display:grid;place-items:center}
+.simepar-frame img{display:block;width:100%;height:auto;max-height:560px;object-fit:contain}
+.simepar-caption{margin:8px 0 0;color:var(--muted);font-size:11px}
+
 </style>
 </head>
 <body>
@@ -116,17 +126,29 @@ h1{margin:0;font-size:clamp(24px,4vw,34px);letter-spacing:-1px;line-height:1.1}
   </section>
 
   <section class="sources" aria-label="Estado das fontes meteorológicas">
-    <div class="source" id="source-radar"><i class="source-dot"></i><div><strong>Radar SC · CAPPI</strong><span>Consultando Lontras, Morro da Igreja e Joinville…</span></div></div>
-    <div class="source" id="source-satellite"><i class="source-dot"></i><div><strong>Satélite GOES‑19</strong><span>Consultando canal infravermelho…</span></div></div>
-    <div class="source" id="source-simepar"><i class="source-dot"></i><div><strong>Mosaico SIMEPAR</strong><span>Consultando imagem regional…</span></div></div>
+    <div class="source" id="source-radar"><i class="source-dot"></i><div><strong>Radar SC · CAPPI INPE</strong><span>Consultando as últimas varreduras de Lontras, Morro da Igreja e Joinville…</span></div></div>
+    <div class="source" id="source-satellite"><i class="source-dot"></i><div><strong>Satélite GOES‑19 · B13</strong><span>Consultando as aquisições infravermelhas recentes…</span></div></div>
+    <div class="source" id="source-simepar"><i class="source-dot"></i><div><strong>Mosaico SIMEPAR</strong><span>Carregando a imagem e o carimbo de varredura…</span></div></div>
   </section>
-  <div class="error" id="error" role="status" hidden>Os dados ainda não foram publicados. Recarregue a página para fazer uma nova consulta.</div>
+  <section class="simepar-panel" aria-label="Imagem atual do radar SIMEPAR">
+    <div class="simepar-head">
+      <div>
+        <h2>Mosaico de radar SIMEPAR · última imagem</h2>
+        <p>O horário real da varredura está impresso no canto inferior esquerdo da própria imagem.</p>
+      </div>
+      <a href="https://www.simepar.br/simepar/radar_msc" target="_blank" rel="noopener">Página oficial ↗</a>
+    </div>
+    <div class="simepar-frame">
+      <img id="simepar-image" alt="Mosaico atual de refletividade dos radares SIMEPAR; o carimbo da varredura aparece no canto inferior esquerdo.">
+    </div>
+    <p class="simepar-caption" id="simepar-image-status">A imagem será consultada uma vez ao abrir esta página. Não há atualização em segundo plano.</p>
+  </section>
+  <div class="error" id="error" role="status" hidden>Os dados ainda não foram consultados. Recarregue a página para tentar novamente.</div>
   <p class="footnote">
-    A previsão é consultada diretamente no Open-Meteo uma única vez quando esta página é aberta. Os 13 horários são apresentados em intervalos de 30 minutos; como a grade pública para esta região é horária, os valores intermediários são interpolados e não representam novas saídas independentes do modelo. Radar e satélite mostram a última análise armazenada, com a idade recalculada; observações atrasadas não são usadas como condição atual. A análise de radar/satélite não roda em segundo plano.
-    <br>Fontes: <a href="https://data.inpe.br/dados/radares-meteorologicos/" target="_blank" rel="noopener">INPE · radares CAPPI</a> · <a href="https://data.inpe.br/dados/goes/" target="_blank" rel="noopener">INPE · GOES‑19</a> · <a href="https://www.simepar.br/simepar/radar_msc" target="_blank" rel="noopener">SIMEPAR · mosaico</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open‑Meteo</a>.
-   · <a href="https://github.com/adonaiiL/vale1km/actions/workflows/previsao-tempo.yml" target="_blank" rel="noopener">Executar nova análise observacional manualmente</a>.
+    A previsão é consultada diretamente no Open-Meteo uma única vez quando esta página é aberta. Os horários intermediários de 30 minutos são interpolados a partir da grade horária do modelo. Os horários de varredura do CAPPI e do GOES-19 são consultados diretamente no catálogo STAC do INPE a cada abertura; nenhum snapshot antigo é apresentado como atual. O mosaico SIMEPAR também é carregado diretamente, e seu carimbo de varredura permanece visível na imagem. O mosaico é uma confirmação regional complementar, não substitui a leitura de um CAPPI local.
+    <br>Fontes: <a href="https://data.inpe.br/dados/radares-meteorologicos/" target="_blank" rel="noopener">INPE · CAPPI (1 km, 5–15 min)</a> · <a href="https://data.inpe.br/dados/goes/" target="_blank" rel="noopener">INPE · GOES‑19</a> · <a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">NOAA · dados GOES abertos</a> · <a href="https://www.simepar.br/simepar/radar_msc" target="_blank" rel="noopener">SIMEPAR · mosaico</a> · <a href="https://ciram.epagri.sc.gov.br/index.php/radar/" target="_blank" rel="noopener">EPAGRI/CIRAM · radar SC</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open‑Meteo</a>.
   </p>
 </main>
-<script src="previsao.js?v=2" defer></script>
+<script src="previsao.js?v=3" defer></script>
 </body>
 </html>
